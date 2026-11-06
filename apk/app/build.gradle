@@ -1,0 +1,51 @@
+plugins { id 'com.android.application' }
+
+// 签名信息从 local.properties 读取（该文件不入库）
+def localProps = new Properties()
+def localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+
+android {
+    namespace 'com.weather.feelslike'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.weather.feelslike'
+        minSdk 24
+        targetSdk 34
+        versionCode 10
+        versionName '1.4.3'
+    }
+
+    signingConfigs {
+        release {
+            if (localProps['RELEASE_STORE_FILE']) {
+                storeFile file(localProps['RELEASE_STORE_FILE'])
+                storePassword localProps['RELEASE_STORE_PASSWORD']
+                keyAlias localProps['RELEASE_KEY_ALIAS']
+                keyPassword localProps['RELEASE_KEY_PASSWORD']
+                // 三种签名方案全开，兼容只认 JAR(v1) 签名的定制 ROM 安装器与安全策略
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // 加 -Pnosign 时出未签名包，交给 sign-release.ps1 做 v1+v2+v3 三签
+            if (!project.hasProperty('nosign')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

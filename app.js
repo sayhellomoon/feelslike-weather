@@ -98,7 +98,7 @@ const I18N = {
     "lookup.note.outSeason": "按中国气象局 QX/T 500-2019 分段调整版公式与当前风速 {wind} km/h 计算（单位 °C）；当前气温不在该季节范围，可切换到另一张速查表。",
 
     "about.title": "关于本应用",
-    "about.version": "版本 v1.4.2",
+    "about.version": "版本 v1.4.3",
     "about.section.model": "体感计算模型",
     "about.model.desc": "中国气象局 QX/T 500-2019 体感温度（分段调整版）",
     "about.model.formula": "夏季：Ts = T + (RH−70)/15 − (V−2)/2\n冬季：Ts = T − (RH−70)/15 − (V−2)/2",
@@ -295,7 +295,7 @@ const I18N = {
     "lookup.note.outSeason": "Per CMA QX/T 500-2019 piecewise formula at wind {wind} km/h (°C). Current temp is outside this season; switch to the other table.",
 
     "about.title": "About this app",
-    "about.version": "Version v1.4.2",
+    "about.version": "Version v1.4.3",
     "about.section.model": "Apparent temperature model",
     "about.model.desc": "CMA QX/T 500-2019 apparent temperature (piecewise adjusted)",
     "about.model.formula": "Summer: Ts = T + (RH−70)/15 − (V−2)/2\nWinter: Ts = T − (RH−70)/15 − (V−2)/2",
@@ -811,7 +811,7 @@ let settleTimer = null;
    - 不硬编码手机型号，通过 userAgent 匹配 mediatek/mt6/mt8 判定天玑 */
 const BLUR_KEY = "qiwen_blur";
 const GITHUB_REPO = "https://github.com/sayhellomoon/feelslike-weather";
-const CURRENT_VERSION = "1.4.2";
+const CURRENT_VERSION = "1.4.3";
 
 function detectMediaTek() {
   // 策略D：通过 userAgent 识别联发科天玑芯片（不硬编码手机型号）
@@ -1690,37 +1690,87 @@ async function lwFetchJSON(url, ms = 9000, externalSignal) {
   }
 }
 
-/** 浏览器 GPS/Wi‑Fi 定位（可被外部 signal 中止） */
-function lwGeolocate(signal) {
+/**
+ * 在限定时间窗内采集精度最好的一次定位。
+ * 首个回调往往是网络粗定位（误差可达数公里），直接采用会落到隔壁城市；
+ * 这里持续监听，等到精度优于 25m 立即返回，否则窗口结束时取最优结果。
+ */
+function lwBestPosition(opts, signal, windowMs, firstOnly) {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error("UNSUPPORTED"));
       return;
     }
-    const watchId = navigator.geolocation.getCurrentPosition(
+    let best = null;
+    let lastErr = null;
+    let done = false;
+    let timer = 0;
+    let watchId = 0;
+
+    const finish = (err, pos) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { navigator.geolocation.clearWatch(watchId); } catch (_) {}
+      if (signal) signal.removeEventListener("abort", onAbort);
+      if (err) reject(err);
+      else resolve(pos);
+    };
+    const onAbort = () => finish(new DOMException("Aborted", "AbortError"));
+
+    watchId = navigator.geolocation.watchPosition(
       (p) => {
-        if (signal && signal.aborted) {
-          reject(new DOMException("Aborted", "AbortError"));
-          return;
-        }
-        resolve({ lat: p.coords.latitude, lon: p.coords.longitude });
+        const acc = typeof p.coords.accuracy === "number" ? p.coords.accuracy : Infinity;
+        if (!best || acc < (best.coords.accuracy || Infinity)) best = p;
+        if (firstOnly || acc <= 25) finish(null, p);
       },
       (err) => {
-        if (signal && signal.aborted) {
-          reject(new DOMException("Aborted", "AbortError"));
-          return;
-        }
-        reject(err);
+        lastErr = err;
+        // 仅授权被拒时立即失败；单次超时可能随后仍有定位回调
+        if (err && err.code === 1) finish(err);
       },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      opts
     );
+    timer = setTimeout(() => {
+      if (best) finish(null, best);
+      else finish(lastErr || Object.assign(new Error("TIMEOUT"), { code: 3 }));
+    }, windowMs);
+
     if (signal) {
-      signal.addEventListener("abort", () => {
-        try { navigator.geolocation.clearWatch(watchId); } catch (_) {}
-        reject(new DOMException("Aborted", "AbortError"));
-      });
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener("abort", onAbort, { once: true });
     }
   });
+}
+
+/** 浏览器 GPS 定位：高精度新鲜定位优先，失败再退化为网络定位（可被外部 signal 中止） */
+async function lwGeolocate(signal) {
+  const toResult = (p) => ({ lat: p.coords.latitude, lon: p.coords.longitude });
+  try {
+    // maximumAge: 0 禁止复用旧坐标，避免把上一次（可能是粗定位）的位置当成当前位置
+    return toResult(
+      await lwBestPosition(
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 },
+        signal,
+        6000
+      )
+    );
+  } catch (e) {
+    if (e && e.name === "AbortError") throw e;
+    if (e && e.code === 1) throw e; // 未授权：交给上层走 IP 兜底
+  }
+  // 室内/无 GPS 信号时退化为网络定位，仍优于直接落到 IP 城市级估算
+  return toResult(
+    await lwBestPosition(
+      { enableHighAccuracy: false, timeout: 5000, maximumAge: 30000 },
+      signal,
+      5000,
+      true
+    )
+  );
 }
 
 /** GPS 不可用时的 IP 粗略定位（仅取坐标，省市名交给逆地理编码） */
@@ -1744,9 +1794,22 @@ async function lwReverseGeo(lat, lon, signal) {
     signal
   );
   const prov = j.principalSubdivision || "";
-  const city = j.city || j.locality || "";
   if (!prov) throw new Error("NOMATCH_PROV");
-  return { prov, city };
+  // 该接口常返回区县级名称（如「昆山市」），而气象站列表最低到地级市，
+  // 只认 city 会匹配失败并回退到省会；这里收集各级行政区名，由细到粗逐个尝试。
+  const names = [];
+  const push = (v) => {
+    const s = String(v || "").trim();
+    if (s && names.indexOf(s) < 0) names.push(s);
+  };
+  push(j.city);
+  push(j.locality);
+  const adm = (j.localityInfo && j.localityInfo.administrative) || [];
+  adm
+    .slice()
+    .sort((a, b) => (b.adminLevel || 0) - (a.adminLevel || 0))
+    .forEach((a) => push(a && a.name));
+  return { prov, city: names[0] || "", names };
 }
 
 /** 名称归一化：去掉省/市/自治区/自治州等后缀，便于模糊匹配 */
@@ -2066,7 +2129,12 @@ async function lwLoadAuto() {
     if (!prov) throw new Error("NOMATCH_PROV");
 
     const cities = await lwGetCities(prov.code);
-    const exact = lwMatchCity(cities, geo.city);
+    const candidates = geo.names && geo.names.length ? geo.names : [geo.city];
+    let exact = null;
+    for (const name of candidates) {
+      exact = lwMatchCity(cities, name);
+      if (exact) break;
+    }
     let fallbackNote = "";
     let station;
     if (exact) {

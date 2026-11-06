@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标前景层：奶油白云（108dp 画布，主体全部位于 66dp 安全圆内）
+  由 1024 设计稿按 108/1024 等比换算，translateY(-2.7) 做光学居中
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateY="-2.7">
+        <!-- 底部圆角横梁 -->
+        <path android:fillColor="#FFFDF6EC"
+            android:pathData="M32.70,61.17 h39.66 a8.86,8.86 0 0 1 8.86,8.86 a8.86,8.86 0 0 1 -8.86,8.86 h-39.66 a8.86,8.86 0 0 1 -8.86,-8.86 a8.86,8.86 0 0 1 8.86,-8.86 Z"/>
+        <!-- 左鼓包 -->
+        <path android:fillColor="#FFFDF6EC"
+            android:pathData="M21.95,62.86 a15.82,13.29 0 1,0 31.64,0 a15.82,13.29 0 1,0 -31.64,0 Z"/>
+        <!-- 中央主峰 -->
+        <path android:fillColor="#FFFDF6EC"
+            android:pathData="M32.70,52.73 a18.14,18.14 0 1,0 36.28,0 a18.14,18.14 0 1,0 -36.28,0 Z"/>
+        <!-- 右鼓包 -->
+        <path android:fillColor="#FFFDF6EC"
+            android:pathData="M51.89,56.53 a16.66,14.34 0 1,0 33.33,0 a16.66,14.34 0 1,0 -33.33,0 Z"/>
+        <!-- 右下小云团 -->
+        <path android:fillColor="#FFFDF6EC"
+            android:pathData="M64.13,66.23 a10.97,8.44 0 1,0 21.94,0 a10.97,8.44 0 1,0 -21.94,0 Z"/>
+    </group>
+</vector>
