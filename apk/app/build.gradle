@@ -15,8 +15,8 @@ android {
         applicationId 'com.weather.feelslike'
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName '1.4.5'
+        versionCode 13
+        versionName '1.4.6'
     }
 
     signingConfigs {
@@ -48,4 +48,9 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // 仅用于桌面小组件的 30 分钟周期刷新，APP 业务页不依赖 AndroidX
+    implementation 'androidx.work:work-runtime:2.9.1'
 }

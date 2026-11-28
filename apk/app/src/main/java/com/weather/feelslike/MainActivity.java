@@ -31,6 +31,9 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(true);
         s.setMediaPlaybackRequiresUserGesture(false);
 
+        // 桌面小组件专用桥：只暴露天气缓存同步与系统添加入口
+        web.addJavascriptInterface(new QWWidgetBridge(this), "QiWenWidgetNative");
+
         web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -96,6 +99,12 @@ public class MainActivity extends Activity {
         super.onResume();
         // 用户可能在系统设置切换过刷新率（如 60/120Hz 自适应），回前台时重新锁定
         applyMaxRefreshRate();
+        // 前台恢复时主动把 JS 缓存的最新实况推送到 Widget 原生持久缓存
+        if (web != null) {
+            web.evaluateJavascript(
+                    "window.QiWenWidget&&window.QiWenWidget.syncCached&&window.QiWenWidget.syncCached()",
+                    null);
+        }
     }
 
     private void requestLocationPermissionIfNeeded() {

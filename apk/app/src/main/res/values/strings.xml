@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qw_widget_label">Qi温天气</string>
+    <string name="qw_widget_description">城市、当前温度、体感温度与天气摘要</string>
+    <string name="qw_widget_waiting">等待天气数据</string>
+</resources>

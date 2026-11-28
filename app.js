@@ -98,7 +98,7 @@ const I18N = {
     "lookup.note.outSeason": "按中国气象局 QX/T 500-2019 分段调整版公式与当前风速 {wind} km/h 计算（单位 °C）；当前气温不在该季节范围，可切换到另一张速查表。",
 
     "about.title": "关于本应用",
-    "about.version": "版本 v1.4.5",
+    "about.version": "版本 v1.4.6",
     "about.section.model": "体感计算模型",
     "about.model.desc": "中国气象局 QX/T 500-2019 体感温度（分段调整版）",
     "about.model.formula": "夏季：Ts = T + (RH−70)/15 − (V−2)/2\n冬季：Ts = T − (RH−70)/15 − (V−2)/2",
@@ -118,6 +118,12 @@ const I18N = {
     "about.repo.desc": "项目源码托管在 GitHub，欢迎反馈问题与建议。",
     "about.btn.github": "GitHub 仓库",
     "about.btn.checkUpdate": "检查更新",
+    "widget.section": "桌面小组件",
+    "widget.desc": "2×1 简约天气卡片，可横向调整为 4×1；每 30 分钟刷新，离线显示上次缓存。",
+    "widget.add": "添加桌面小组件",
+    "widget.requested": "请在系统弹窗中确认添加",
+    "widget.manual": "请长按桌面空白处，在系统小组件列表中选择「Qi温天气」",
+    "widget.unsupported": "请在 Android APP 中使用此功能",
     "about.section.lang": "语言",
     "about.lang.desc": "切换显示语言（重启后保持选择）",
     "about.lang.zh": "简体中文",
@@ -307,7 +313,7 @@ const I18N = {
     "lookup.note.outSeason": "Per CMA QX/T 500-2019 piecewise formula at wind {wind} km/h (°C). Current temp is outside this season; switch to the other table.",
 
     "about.title": "About this app",
-    "about.version": "Version v1.4.5",
+    "about.version": "Version v1.4.6",
     "about.section.model": "Apparent temperature model",
     "about.model.desc": "CMA QX/T 500-2019 apparent temperature (piecewise adjusted)",
     "about.model.formula": "Summer: Ts = T + (RH−70)/15 − (V−2)/2\nWinter: Ts = T − (RH−70)/15 − (V−2)/2",
@@ -327,6 +333,12 @@ const I18N = {
     "about.repo.desc": "Hosted on GitHub. Feedback and suggestions welcome.",
     "about.btn.github": "GitHub repo",
     "about.btn.checkUpdate": "Check update",
+    "widget.section": "Home screen widget",
+    "widget.desc": "A compact 2×1 weather card, resizable to 4×1; refreshes every 30 minutes and keeps the last cache offline.",
+    "widget.add": "Add home screen widget",
+    "widget.requested": "Confirm in the system dialog",
+    "widget.manual": "Long-press the home screen and select QiWen Weather in the system widget list",
+    "widget.unsupported": "Use this feature in the Android app",
     "about.section.lang": "Language",
     "about.lang.desc": "Switch display language (persists after restart)",
     "about.lang.zh": "简体中文",
@@ -2291,6 +2303,53 @@ function lwTrPower(zh) {
   return zh;
 }
 
+/* ---------- Android 桌面小组件桥（v1.4.6） ----------
+ * 只复用 lwApplyObs 已成功取得的实况，不改变定位、取数与设置持久化流程。
+ * JS 保留一份最后实况，APP 冷启动/前台恢复时回传；原生 Worker 独立按站点刷新。 */
+const WIDGET_CACHE_KEY = "qiwen_widget_weather";
+
+function qwSendWidget(payload) {
+  try { localStorage.setItem(WIDGET_CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
+  try {
+    const bridge = window.QiWenWidgetNative;
+    if (bridge && typeof bridge.syncWeather === "function") {
+      bridge.syncWeather(JSON.stringify(payload));
+    }
+  } catch (e) {}
+}
+
+function qwPushObs(real, feels, summary) {
+  if (!real || !real.station) return;
+  qwSendWidget({
+    stationCode: String(real.station.code || ""),
+    city: String(real.station.city || ""),
+    province: String(real.station.province || ""),
+    temperatureC: real.weather.temperature,
+    feelsLikeC: feels,
+    summary: String(summary || ""),
+    publishTime: String(real.publish_time || ""),
+    unit: curUnit,
+    lang: curLang,
+    syncedAt: Date.now(),
+  });
+}
+
+function qwSyncCached() {
+  try {
+    const raw = localStorage.getItem(WIDGET_CACHE_KEY);
+    if (!raw) return false;
+    const payload = JSON.parse(raw);
+    payload.unit = curUnit;
+    payload.lang = curLang;
+    qwSendWidget(payload);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+window.QiWenWidget = { syncCached: qwSyncCached };
+
 /** 把实况渲染到面板并同步填入计算器 */
 function lwApplyObs(real, locLabel, fallbackNote) {
   const tC = real.weather.temperature;
@@ -2332,6 +2391,7 @@ function lwApplyObs(real, locLabel, fallbackNote) {
   lwUI.card.hidden = false;
 
   lwAddRow(real, windKmh);
+  qwPushObs(real, feels, wxInfo);
 
   lwSetStatus(
     t("lw.synced", { loc: locLabel, city: real.station.city, time: real.publish_time }) +
@@ -2642,6 +2702,21 @@ function bootstrap() {
   $("githubLink")?.addEventListener("click", () => window.open(GITHUB_REPO, "_blank"));
   // 关于页面：检查更新（底部按钮与顶部提示条共用 runCheckUpdate）
   $("checkUpdateBtn")?.addEventListener("click", runCheckUpdate);
+  // 关于页面：调用系统添加桌面小组件界面
+  $("addWidgetBtn")?.addEventListener("click", () => {
+    const bridge = window.QiWenWidgetNative;
+    if (!bridge || typeof bridge.addWidget !== "function") {
+      showToast(t("widget.unsupported"), "error");
+      return;
+    }
+    try {
+      const result = bridge.addWidget();
+      showToast(t(result === "requested" ? "widget.requested" : "widget.manual"),
+        result === "requested" ? "ok" : "error");
+    } catch (e) {
+      showToast(t("widget.manual"), "error");
+    }
+  });
   // 关于页面：室外 / 室内使用场景切换
   $("modeOutdoor")?.addEventListener("click", () => switchMode("outdoor"));
   $("modeIndoor")?.addEventListener("click", () => switchMode("indoor"));
@@ -2650,6 +2725,8 @@ function bootstrap() {
   // 关于页面：温度单位切换下拉
   $("unitSelect")?.addEventListener("change", (e) => switchUnit(e.target.value));
   update();
+  // 冷启动时把最后实况同步到原生缓存；无缓存时不产生任何请求
+  qwSyncCached();
   // 字体加载完成后高度可能微调，补测一次
   window.addEventListener("load", syncHeights);
   setTimeout(syncHeights, 300);
