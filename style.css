@@ -315,6 +315,33 @@ body.ui-motion .lw-btn {
   margin-bottom: 20px;
 }
 
+/* 室内模式风速提示 */
+.control__hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-light);
+  line-height: 1.5;
+}
+
+/* 室内模式说明 / 免责（仅室内模式显示） */
+.mode-banner {
+  margin: 4px 0 16px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 152, 0, 0.1);
+  border: 1px solid rgba(255, 152, 0, 0.22);
+}
+
+.mode-banner p {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-light);
+}
+
+.mode-banner p + p {
+  margin-top: 6px;
+}
+
 .control__head {
   display: flex;
   align-items: center;
@@ -740,6 +767,40 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-light);
 }
 
+/* 室外 / 室内模式切换（沿用现有胶囊按钮风格） */
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mode-switch__btn {
+  flex: 1 1 0;
+  border: 1px solid rgba(47, 128, 237, 0.25);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--accent);
+  background: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, color 0.15s;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mode-switch__btn:active {
+  transform: scale(0.97);
+}
+
+.mode-switch__btn.is-active {
+  color: #fff;
+  background: linear-gradient(135deg, rgba(47, 128, 237, 0.88), rgba(106, 90, 224, 0.82));
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(47, 128, 237, 0.28);
+}
+
 /* ---------- 友好提示框（toast） ---------- */
 #toast {
   position: fixed;
@@ -767,6 +828,12 @@ input[type="range"]::-moz-range-thumb {
 #toast.is-show {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+/* 可点击的提示条（如「发现新版本」）需要恢复指针事件 */
+#toast.is-clickable {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 #toast.is-error {

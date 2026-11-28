@@ -15,8 +15,8 @@ android {
         applicationId 'com.weather.feelslike'
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName '1.4.3'
+        versionCode 12
+        versionName '1.4.5'
     }
 
     signingConfigs {

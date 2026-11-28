@@ -98,7 +98,7 @@ const I18N = {
     "lookup.note.outSeason": "按中国气象局 QX/T 500-2019 分段调整版公式与当前风速 {wind} km/h 计算（单位 °C）；当前气温不在该季节范围，可切换到另一张速查表。",
 
     "about.title": "关于本应用",
-    "about.version": "版本 v1.4.3",
+    "about.version": "版本 v1.4.5",
     "about.section.model": "体感计算模型",
     "about.model.desc": "中国气象局 QX/T 500-2019 体感温度（分段调整版）",
     "about.model.formula": "夏季：Ts = T + (RH−70)/15 − (V−2)/2\n冬季：Ts = T − (RH−70)/15 − (V−2)/2",
@@ -126,6 +126,18 @@ const I18N = {
     "about.unit.desc": "切换温度显示单位（公式内部仍以 °C 运算）",
     "about.unit.c": "摄氏度 °C",
     "about.unit.f": "华氏度 °F",
+    "about.section.mode": "使用场景",
+    "about.mode.desc": "室外模式使用定位与气象实况；室内模式完全手动录入室温与湿度，不获取定位。",
+    "about.mode.outdoor": "室外",
+    "about.mode.indoor": "室内",
+
+    "mode.indoor.windHint": "室内一般无风",
+    "mode.indoor.note": "室内模型无日照影响，仅基于室温、相对湿度估算；定位获取的是室外气象，室内请手动录入实测温湿度。",
+    "mode.indoor.disclaimer": "室内体感仅为估算参考；密闭环境、空调直吹会有偏差，不能作为专业环境测量依据。手机无室内温湿度传感器，室内数值需用户手动输入。",
+    "mode.indoor.formula": "室内估算（无日照）",
+    "mode.indoor.noLoc": "室内模式不获取定位，请手动录入室内实测温湿度",
+    "dash.hint.indoor": "室内模式：请手动录入室温与湿度，不获取定位实况 · 估算参考",
+    "formulaNote.indoor": "室内体感为估算值：不含日照加成，仅按室温、相对湿度与风速（默认 0.2 m/s）计算；密闭环境或空调直吹会有偏差。",
 
     "level.severeCold": "严寒",
     "level.severeColdAdvice": "极易冻伤，外出需严密封装保暖，避免长时间暴露",
@@ -163,7 +175,7 @@ const I18N = {
     "update.foundDialog": "发现新版本 v{ver}\n\n当前版本 v{cur}\n\n是否前往下载？",
     "update.latestToast": "当前已是最新版本 v{ver}",
     "update.timeoutToast": "网络超时，请稍后重试",
-    "update.failedToast": "检查更新失败，请检查网络",
+    "update.failedToast": "检查更新失败，请稍后重试",
 
     "lw.obsTime": "中央气象台观测时间：{time}",
     "lw.weatherNone": "天气实况暂无",
@@ -295,7 +307,7 @@ const I18N = {
     "lookup.note.outSeason": "Per CMA QX/T 500-2019 piecewise formula at wind {wind} km/h (°C). Current temp is outside this season; switch to the other table.",
 
     "about.title": "About this app",
-    "about.version": "Version v1.4.3",
+    "about.version": "Version v1.4.5",
     "about.section.model": "Apparent temperature model",
     "about.model.desc": "CMA QX/T 500-2019 apparent temperature (piecewise adjusted)",
     "about.model.formula": "Summer: Ts = T + (RH−70)/15 − (V−2)/2\nWinter: Ts = T − (RH−70)/15 − (V−2)/2",
@@ -323,6 +335,18 @@ const I18N = {
     "about.unit.desc": "Switch temperature display unit (formula still uses °C internally)",
     "about.unit.c": "Celsius °C",
     "about.unit.f": "Fahrenheit °F",
+    "about.section.mode": "Usage mode",
+    "about.mode.desc": "Outdoor mode uses live location weather; indoor mode is fully manual and never fetches location.",
+    "about.mode.outdoor": "Outdoor",
+    "about.mode.indoor": "Indoor",
+
+    "mode.indoor.windHint": "Indoor air is usually still",
+    "mode.indoor.note": "The indoor model ignores solar radiation and estimates from room temperature and relative humidity only. Location weather is outdoor data; enter measured indoor values manually.",
+    "mode.indoor.disclaimer": "Indoor feels-like is an estimate only. Sealed rooms and direct air-conditioning airflow can cause deviation; do not use it as professional environmental measurement. Phones have no indoor temperature/humidity sensor, so indoor values must be entered manually.",
+    "mode.indoor.formula": "Indoor estimate (no solar)",
+    "mode.indoor.noLoc": "Indoor mode does not use location; enter measured indoor temperature and humidity manually",
+    "dash.hint.indoor": "Indoor mode: enter room temperature and humidity manually · estimate only",
+    "formulaNote.indoor": "Indoor feels-like is an estimate: no solar gain, calculated from room temperature, relative humidity and wind (0.2 m/s by default); sealed rooms or direct AC airflow may cause deviation.",
 
     "level.severeCold": "Severe cold",
     "level.severeColdAdvice": "High frostbite risk. Wear heavy insulation; avoid prolonged exposure.",
@@ -360,7 +384,7 @@ const I18N = {
     "update.foundDialog": "New version v{ver} available.\n\nCurrent version v{cur}\n\nOpen the download page?",
     "update.latestToast": "You are on the latest version v{ver}",
     "update.timeoutToast": "Network timeout, please retry later",
-    "update.failedToast": "Update check failed, please check your network",
+    "update.failedToast": "Update check failed, please try again later",
 
     "lw.obsTime": "NMC observation time: {time}",
     "lw.weatherNone": "Live weather unavailable",
@@ -406,9 +430,130 @@ const I18N = {
 
 const LANG_KEY = "qiwen_lang";
 const UNIT_KEY = "qiwen_unit";
+const MODE_KEY = "qiwen_mode"; // 使用场景：outdoor | indoor
+
+/* ---------- 设置落盘加固（v1.4.5） ----------
+ * 背景：WebView 的 localStorage 先写内存、再按约 1s 的批量节奏异步刷盘，
+ * 改完设置立刻强杀进程会丢掉最后一笔。这里在不改变原有 key、读取与
+ * 重启恢复逻辑的前提下做双写：
+ *  1) localStorage 仍是主存储（原有 detect 与 init 逻辑一律不动）；
+ *  2) 同一笔设置同步写入 IndexedDB 镜像，事务使用 durability:"strict"，
+ *     提交时即刷盘，不等 localStorage 的批量提交窗口；
+ *  3) 启动时比较镜像时间戳：镜像比 localStorage 新说明上次主存储没落盘，
+ *     先用镜像回写 localStorage，再走正常初始化；
+ *  4) 写入锁防止并发写互相覆盖，visibilitychange/pagehide 再补刷一次。 */
+const SETTINGS_TS_KEY = "qiwen_persist_ts";
+const SETTINGS_IDB = "qiwen_settings";
+const SETTINGS_STORE = "kv";
+const _settingDirty = Object.create(null);
+const _settingQueue = [];
+let _settingLock = false;
+let _settingFlushTimer = 0;
+let _settingsDB = null;
+let _settingsDBPromise = null;
+const _settingsTS = (() => {
+  try { return JSON.parse(localStorage.getItem(SETTINGS_TS_KEY) || "{}") || {}; }
+  catch (e) { return {}; }
+})();
+
+function flushSettings() {
+  for (const k in _settingDirty) {
+    try { localStorage.setItem(k, _settingDirty[k]); } catch (e) {}
+  }
+}
+
+function scheduleSettingFlush() {
+  if (window.requestAnimationFrame) requestAnimationFrame(flushSettings);
+  if (_settingFlushTimer) clearTimeout(_settingFlushTimer);
+  _settingFlushTimer = setTimeout(() => { _settingFlushTimer = 0; flushSettings(); }, 200);
+}
+
+function openSettingsDB() {
+  if (_settingsDBPromise) return _settingsDBPromise;
+  _settingsDBPromise = new Promise((resolve) => {
+    if (!window.indexedDB) return resolve(null);
+    let req;
+    try { req = indexedDB.open(SETTINGS_IDB, 1); } catch (e) { return resolve(null); }
+    req.onupgradeneeded = () => {
+      try { req.result.createObjectStore(SETTINGS_STORE); } catch (e) {}
+    };
+    req.onsuccess = () => { _settingsDB = req.result; resolve(_settingsDB); };
+    req.onerror = () => resolve(null);
+    req.onblocked = () => resolve(null);
+    setTimeout(() => resolve(_settingsDB), 1500); // 兜底：永不阻塞启动
+  });
+  return _settingsDBPromise;
+}
+
+/** 同步刷盘镜像：strict 事务提交即写盘，失败不影响主存储 */
+function mirrorSetting(key, value, ts) {
+  openSettingsDB().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(SETTINGS_STORE, "readwrite", { durability: "strict" });
+      tx.objectStore(SETTINGS_STORE).put({ v: value, ts: ts }, key);
+    } catch (e) {}
+  });
+}
+
+/** 启动恢复：镜像比 localStorage 新则回写（返回 Promise，初始化需等待） */
+function restoreSettings() {
+  return openSettingsDB().then((db) => {
+    if (!db) return;
+    return new Promise((resolve) => {
+      let tx;
+      try { tx = db.transaction(SETTINGS_STORE, "readonly"); } catch (e) { return resolve(); }
+      let req;
+      try { req = tx.objectStore(SETTINGS_STORE).openCursor(); } catch (e) { return resolve(); }
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) { resolve(); return; }
+        try {
+          const key = cur.key;
+          const val = cur.value && cur.value.v;
+          const ts = (cur.value && cur.value.ts) || 0;
+          if (val != null && ts > (_settingsTS[key] || 0)) {
+            if (localStorage.getItem(key) !== val) localStorage.setItem(key, val);
+            _settingsTS[key] = ts;
+            localStorage.setItem(SETTINGS_TS_KEY, JSON.stringify(_settingsTS));
+          }
+        } catch (e) {}
+        cur.continue();
+      };
+      req.onerror = () => resolve();
+    });
+  }).catch(() => {});
+}
+
+function persistSetting(key, value) {
+  if (_settingLock) { _settingQueue.push([key, value]); return; }
+  _settingLock = true;
+  const ts = Date.now();
+  try {
+    localStorage.setItem(key, value);
+    _settingDirty[key] = value;
+    if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    _settingsTS[key] = ts;
+    localStorage.setItem(SETTINGS_TS_KEY, JSON.stringify(_settingsTS));
+  } catch (e) {}
+  mirrorSetting(key, value, ts);
+  _settingLock = false;
+  while (_settingQueue.length) {
+    const item = _settingQueue.shift();
+    persistSetting(item[0], item[1]);
+  }
+  scheduleSettingFlush();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flushSettings();
+});
+window.addEventListener("pagehide", flushSettings);
+const INDOOR_WIND_KMH = 0.72;  // 室内静止空气 0.2 m/s ≈ 0.72 km/h
 
 let curLang = "zh-CN";
 let curUnit = "C";
+let curMode = "outdoor";
 
 function detectLang() {
   // 优先 localStorage，其次 navigator.language，默认 zh-CN
@@ -427,6 +572,15 @@ function detectUnit() {
     if (stored === "F" || stored === "C") return stored;
   } catch (e) {}
   return "C";
+}
+
+/** 读取使用场景，默认室外（与旧版行为一致） */
+function detectMode() {
+  try {
+    const stored = localStorage.getItem(MODE_KEY);
+    if (stored === "indoor" || stored === "outdoor") return stored;
+  } catch (e) {}
+  return "outdoor";
 }
 
 /** 翻译：支持 {var} 占位符 */
@@ -564,7 +718,7 @@ function switchLang(newLang) {
   if (newLang !== "zh-CN" && newLang !== "en-US") return;
   if (newLang === curLang) return;
   curLang = newLang;
-  try { localStorage.setItem(LANG_KEY, newLang); } catch (e) {}
+  persistSetting(LANG_KEY, newLang);
   const _langSel = $("langSelect");
   if (_langSel) _langSel.value = newLang;
   // 已构建的速查表表头/图例需要重建以应用新语言
@@ -606,7 +760,7 @@ function switchUnit(newUnit) {
   const tC = Number.isNaN(rawT) ? NaN
     : (curUnit === "F" ? (rawT - 32) * 5 / 9 : rawT);
   curUnit = newUnit;
-  try { localStorage.setItem(UNIT_KEY, newUnit); } catch (e) {}
+  persistSetting(UNIT_KEY, newUnit);
   const _unitSel = $("unitSelect");
   if (_unitSel) _unitSel.value = newUnit;
   applyUnitToInputs();
@@ -811,7 +965,7 @@ let settleTimer = null;
    - 不硬编码手机型号，通过 userAgent 匹配 mediatek/mt6/mt8 判定天玑 */
 const BLUR_KEY = "qiwen_blur";
 const GITHUB_REPO = "https://github.com/sayhellomoon/feelslike-weather";
-const CURRENT_VERSION = "1.4.3";
+const CURRENT_VERSION = "1.4.5";
 
 function detectMediaTek() {
   // 策略D：通过 userAgent 识别联发科天玑芯片（不硬编码手机型号）
@@ -846,7 +1000,7 @@ function initBlur() {
   try { stored = localStorage.getItem(BLUR_KEY); } catch (e) {}
   if (stored === null) {
     // 首次：天玑默认关闭，其他默认开启
-    try { localStorage.setItem(BLUR_KEY, _isMediaTek ? "0" : "1"); } catch (e) {}
+    persistSetting(BLUR_KEY, _isMediaTek ? "0" : "1");
     applyBlur(!_isMediaTek);
   } else {
     applyBlur(stored === "1");
@@ -859,15 +1013,94 @@ function toggleBlur() {
   let cur = true;
   try { cur = localStorage.getItem(BLUR_KEY) !== "0"; } catch (e) {}
   const next = !cur;
-  try { localStorage.setItem(BLUR_KEY, next ? "1" : "0"); } catch (e) {}
+  persistSetting(BLUR_KEY, next ? "1" : "0");
   applyBlur(next);
   return next;
 }
 
-/* 检查更新：读取 GitHub Releases，对比本地版本（i18n：所有提示走 t()） */
-async function checkUpdate() {
-  const btn = document.getElementById("checkUpdateBtn");
-  if (btn) { btn.disabled = true; btn.textContent = t("update.checking"); }
+/* ---------- 使用场景：室外 / 室内 ---------- */
+/** 同步场景相关 UI：按钮选中态、室内提示/免责、仪表盘说明与定位入口 */
+function applyModeUI() {
+  const indoor = curMode === "indoor";
+  const outBtn = $("modeOutdoor");
+  const inBtn = $("modeIndoor");
+  if (outBtn) {
+    outBtn.classList.toggle("is-active", !indoor);
+    outBtn.setAttribute("aria-pressed", String(!indoor));
+  }
+  if (inBtn) {
+    inBtn.classList.toggle("is-active", indoor);
+    inBtn.setAttribute("aria-pressed", String(indoor));
+  }
+  const banner = $("indoorBanner");
+  if (banner) banner.hidden = !indoor;
+  const windHint = $("indoorWindHint");
+  if (windHint) windHint.hidden = !indoor;
+  // 仪表盘底部说明随场景切换（同步 data-i18n，切语言时仍取到正确文案）
+  const dashHint = document.querySelector(".dash__hint");
+  if (dashHint) {
+    dashHint.dataset.i18n = indoor ? "dash.hint.indoor" : "dash.hint";
+    dashHint.textContent = t(dashHint.dataset.i18n);
+  }
+  // 室内不获取定位：隐藏仪表盘「获取位置天气」入口
+  const dashLoc = $("dashToLoc");
+  if (dashLoc) dashLoc.hidden = indoor;
+}
+
+/** 写风速输入框与滑块（km/h，保留一位小数） */
+function setWindInput(kmh) {
+  const v = (Math.round(kmh * 10) / 10).toFixed(1);
+  const wind = $("wind");
+  const range = $("windRange");
+  if (wind) wind.value = v;
+  if (range) range.value = v;
+}
+
+/** 初始化场景：恢复持久化状态；室内默认 0.2 m/s 静止空气 */
+function initMode() {
+  curMode = detectMode();
+  if (curMode === "indoor") setWindInput(INDOOR_WIND_KMH);
+  applyModeUI();
+}
+
+/** 切换场景：室内锁定静止空气风速，并中止在途定位/天气请求 */
+let outdoorWindKmh = null; // 记录切到室内前的室外风速，切回时恢复
+function switchMode(mode) {
+  if (mode !== "indoor" && mode !== "outdoor") return;
+  if (mode === curMode) return;
+  curMode = mode;
+  persistSetting(MODE_KEY, mode);
+  if (mode === "indoor") {
+    // 室内数据完全手动录入：作废在途请求，旧回调不再写回界面
+    outdoorWindKmh = parseFloat($("wind").value);
+    lwRunId++;
+    if (lwAbort) { try { lwAbort.abort(); } catch (_) {} }
+    setWindInput(INDOOR_WIND_KMH);
+  } else {
+    // 切回室外：恢复此前的室外风速；冷启动即室内时回落到默认 10 km/h
+    setWindInput(outdoorWindKmh !== null && !Number.isNaN(outdoorWindKmh) ? outdoorWindKmh : 10);
+  }
+  applyModeUI();
+  update(); // 内部会重算并 syncHeights
+}
+
+/* ---------- 检查更新 ---------- */
+/** 比较版本号：a>b 返回 1，a<b 返回 -1，相等 0（忽略 v 前缀，按 . 分段数值比较） */
+function versionCompare(a, b) {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x > y) return 1;
+    if (x < y) return -1;
+  }
+  return 0;
+}
+
+/** 拉取 GitHub 最新 Release（沿用原有请求地址、请求头与 12s 超时） */
+async function fetchLatestRelease() {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
   try {
@@ -876,12 +1109,31 @@ async function checkUpdate() {
       { signal: ctrl.signal, headers: { Accept: "application/vnd.github+json" } }
     );
     if (!r.ok) throw new Error("HTTP " + r.status);
-    const data = await r.json();
-    const latest = (data.tag_name || "").replace(/^v/, "");
-    if (latest && latest !== CURRENT_VERSION) {
-      const url = data.html_url || GITHUB_REPO + "/releases";
-      showToast(t("update.foundToast", { ver: latest }), "ok");
-      // 延迟弹窗，让 toast 先显示
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 检查更新唯一入口：底部按钮与顶部提示条共用，行为完全一致
+ *  有新版 → 提示条可点击 → 确认弹窗 → 跳转 Release/APK
+ *  已最新 → 提示「当前已是最新版本」
+ *  网络异常 → 提示「检查更新失败，请稍后重试」 */
+async function runCheckUpdate() {
+  const btn = document.getElementById("checkUpdateBtn");
+  if (btn) { btn.disabled = true; btn.textContent = t("update.checking"); }
+  try {
+    const data = await fetchLatestRelease();
+    const latest = (data.tag_name || "").replace(/^v/i, "");
+    if (latest && versionCompare(latest, CURRENT_VERSION) > 0) {
+      // 优先 Release 页面；无 html_url 时回退到首个 APK 资产
+      const apk = Array.isArray(data.assets)
+        ? (data.assets.find((a) => /\.apk$/i.test(a.name || "")) || {}).browser_download_url
+        : "";
+      const url = data.html_url || apk || GITHUB_REPO + "/releases";
+      // 顶部提示条本身也是入口：点击后再次走同一流程
+      showToast(t("update.foundToast", { ver: latest }), "ok", runCheckUpdate);
+      // 延迟弹窗，让提示条先显示
       setTimeout(() => {
         if (confirm(t("update.foundDialog", { ver: latest, cur: CURRENT_VERSION })))
           window.open(url, "_blank");
@@ -890,12 +1142,8 @@ async function checkUpdate() {
       showToast(t("update.latestToast", { ver: CURRENT_VERSION }), "ok");
     }
   } catch (e) {
-    if (e.name === "AbortError")
-      showToast(t("update.timeoutToast"), "error");
-    else
-      showToast(t("update.failedToast"), "error");
+    showToast(t("update.failedToast"), "error");
   } finally {
-    clearTimeout(timer);
     if (btn) { btn.disabled = false; btn.textContent = t("about.btn.checkUpdate"); }
   }
 }
@@ -930,21 +1178,26 @@ function setMotion(on) {
   }
 }
 
-/** 运动结束：恢复指示器玻璃模糊，清理预热面板，指示器精确对位（消除末帧舍入误差） */
-function onSettled() {
+/** 运动结束：恢复指示器玻璃模糊，清理预热面板，指示器精确对位（消除末帧舍入误差）
+ *  fromAnim=true 表示由点击动画末帧调用；定时器收尾若发现新动画已在进行，
+ *  直接让位（v1.4.5：避免上一次收尾的样式复位/懒表填充撞上下一次切换首帧，
+ *  这是天玑机长稳下偶发 150ms+ 超标的主要来源）。 */
+function onSettled(fromAnim) {
   settleTimer = null;
+  if (clickAnim && !fromAnim) return; // 新动画已接管，旧收尾作废
   clickAnim = null;
   track.classList.remove("is-animating");
   // 策略B：延迟2帧再恢复 backdrop-filter（setMotion(false)），避开动画结束
   // 瞬间 GPU 提交任务峰值——联发科 GPU 在同批次提交大量图层合成任务时
   // 产生随机严重帧/冻结帧，延迟2帧让动画合成先完成再启用模糊
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => setMotion(false))
+    requestAnimationFrame(() => { if (!clickAnim) setMotion(false); })
   );
   // content-visibility 复位 + 懒构建表数值填充都延迟到收尾之后的下一帧：
   // 避免末帧同步批量修改 6 个面板触发大布局，也不让 80 格数值写入/光栅
   // 与切换动画抢同一批帧（真机实测首入大表时会产生 ≥4 vsync 的严重卡顿帧）
   requestAnimationFrame(() => {
+    if (clickAnim) return; // 期间又发起新切换：复位让位，由新一轮收尾处理
     for (const p of panelEls) p.style.contentVisibility = "";
     if (pendingFillCfg) {
       const cfg = pendingFillCfg;
@@ -958,7 +1211,7 @@ function onSettled() {
 /** 滚动持续期间每帧续期；最后一帧后 120ms 无新帧即判定静止（snap 保证静止点在页边界） */
 function armSettle() {
   if (settleTimer) clearTimeout(settleTimer);
-  settleTimer = setTimeout(onSettled, 120);
+  settleTimer = setTimeout(() => onSettled(false), 120);
 }
 
 function measureHeights() {
@@ -1030,6 +1283,7 @@ function animateClick(to, rec) {
   setMotion(true);
 
   const t0 = performance.now();
+  let frameNo = 0;
   function frame(now) {
     if (clickAnim !== token) return; // 已被新手势/新点击接管
     let t = (now - t0) / CLICK_ANIM_MS;
@@ -1041,10 +1295,14 @@ function animateClick(to, rec) {
     indicator.style.transform = `translateX(${(x / w) * 100}%)`;
     // hTo 每帧动态读：懒构建表的首帧 measurePanelHeight 尚在 rAF 中，第二帧拿到正确值
     const hTo = panelHeights[to] || hFrom;
+    frameNo++;
     if (hFrom && hTo) {
       const h = Math.round(hFrom + (hTo - hFrom) * e);
-      // 仅在高度值实际变化时写样式，省掉无意义的布局失效
-      if (track.style.height !== h + "px") track.style.height = h + "px";
+      // 高度写会强制面板树布局，是切换中最贵的一步：隔帧写（末帧必写），
+      // 布局次数减半且肉眼无差；仍只在高度值实际变化时才写样式
+      if ((frameNo % 2 === 0 || t >= 1) && track.style.height !== h + "px") {
+        track.style.height = h + "px";
+      }
     }
     if (t < 1) {
       requestAnimationFrame(frame);
@@ -1054,7 +1312,7 @@ function animateClick(to, rec) {
       const hFinal = panelHeights[to] || hFrom;
       if (hFinal) track.style.height = hFinal + "px";
       if (rec) rec.tSettled = performance.now(); // 视觉落位时刻（清理前）
-      onSettled();
+      onSettled(true);
     }
   }
   requestAnimationFrame(frame);
@@ -1062,6 +1320,9 @@ function animateClick(to, rec) {
 
 function goTo(i) {
   i = Math.max(0, Math.min(panelEls.length - 1, i));
+  // v1.4.5：作废旧切换的收尾定时器与空闲重测，避免它们落在本次动画首帧
+  if (settleTimer) { clearTimeout(settleTimer); settleTimer = null; }
+  if (idleMeasure) { cic(idleMeasure); idleMeasure = 0; }
   const w = track.clientWidth || 1;
   // 零帧延迟反馈：文字颜色/ARIA 同刻切换（不等动画、不做任何计算）
   applyActive(i);
@@ -1268,9 +1529,16 @@ window.addEventListener("resize", () => {
  * 均无日最高/最低温输入，故日较差项略去
  * @param {number} windKmh 风速 km/h，V 取 m/s
  * @param {"summer"|"winter"} season 分支：计算器按 tC>17 判定，表格固定
+ * @param {"outdoor"|"indoor"} mode 使用场景；室内分支不含日照加成
  */
-function cmaFeels(tC, rh, windKmh, season) {
+function cmaFeels(tC, rh, windKmh, season, mode) {
   const v = windKmh / 3.6;
+  // 室内估算：户外模型的日照加分不适用，显式剔除；仅保留温度、湿度与风速修正
+  if (mode === "indoor") {
+    const humIn = tC > 17 ? (rh - 70) / 15 : -(rh - 70) / 15;
+    return tC + humIn - (v - 2) / 2;
+  }
+  // 室外公式保持 v1.4.3 原样
   const hum = season === "winter" ? -(rh - 70) / 15 : (rh - 70) / 15;
   return tC + hum - (v - 2) / 2;
 }
@@ -1476,7 +1744,12 @@ function updateDashboard(tC, rh, windKmh, at, level) {
         });
 
   // 公式分解：夏季 T+(RH−70)/15−(V−2)/2；冬季 T−(RH−70)/15−(V−2)/2（V 取 m/s）
+  // 室内模式使用「室内估算（无日照）」标签，数值仍按同一分解展示
   const season = tC > 17 ? "summer" : "winter";
+  const seasonLabel =
+    curMode === "indoor"
+      ? t("mode.indoor.formula")
+      : t(season === "summer" ? "dash.formula.summer" : "dash.formula.winter");
   const rhCorr = (rh - 70) / 15;
   const vMs = windKmh / 3.6;
   const windCorr = -(vMs - 2) / 2;
@@ -1484,7 +1757,7 @@ function updateDashboard(tC, rh, windKmh, at, level) {
   // 公式分解中的湿度/风速订正是温差量（°C），换算只 ×9/5 不加 32
   const fmt = (x) => signedDisplayDelta(x, 1);
   $("dashFormula").textContent =
-    `${t(season === "summer" ? "dash.formula.summer" : "dash.formula.winter")}` +
+    `${seasonLabel}` +
     `${t("dash.formula.parenL")}${t("dash.formula.windMs", { v: vMs.toFixed(1) })}${t("dash.formula.parenR")}${t("dash.formula.colon")}` +
     `${toDisplayTemp(tC, 1)} ${fmt(rhPart)}${t("dash.formula.hum")} ${fmt(windCorr)}${t("dash.formula.wind")}\n` +
     `${t("dash.formula.result")} ${toDisplayTemp(at, 1)}${unitSymbol()}`;
@@ -1528,7 +1801,8 @@ function update(light = false) {
   }
 
   // 主体感温度：中国气象局 QX/T 500-2019 分段调整版，>17°C 走夏季分支
-  const at = cmaFeels(tC, rh, windKmh, tC > 17 ? "summer" : "winter");
+  // 室内模式走无日照分支（室外公式不变）
+  const at = cmaFeels(tC, rh, windKmh, tC > 17 ? "summer" : "winter", curMode);
   const level = levelOf(at);
 
   $("feelsLike").textContent = toDisplayTemp(at, 1);
@@ -1603,7 +1877,7 @@ function update(light = false) {
     noaaValue === null || gbValue === null ? "—" : signed(noaaValue - gbValue) + unitSymbol();
   $("stdNote").textContent = stdNote;
 
-  $("formulaNote").textContent = t("formulaNote");
+  $("formulaNote").textContent = t(curMode === "indoor" ? "formulaNote.indoor" : "formulaNote");
 
   if (light) {
     // 轻量模式：跳过速查表渲染和面板高度同步（拖动松手后 change 事件会触发完整更新）
@@ -1659,7 +1933,8 @@ function lwSetStatus(msg, isError) {
 
 /** 顶部友好提示框（toast）：网络失败、城市未找到等一目了然 */
 let toastTimer = null;
-function showToast(msg, type) {
+/** 顶部提示条；onClick 传入时提示条可点击（如「发现新版本」复用检查更新流程） */
+function showToast(msg, type, onClick) {
   let el = document.getElementById("toast");
   if (!el) {
     el = document.createElement("div");
@@ -1667,8 +1942,14 @@ function showToast(msg, type) {
     document.body.appendChild(el);
   }
   el.textContent = msg;
-  el.classList.remove("is-error", "is-ok");
+  el.classList.remove("is-error", "is-ok", "is-clickable");
   if (type) el.classList.add("is-" + type);
+  if (typeof onClick === "function") {
+    el.classList.add("is-clickable");
+    el.onclick = onClick;
+  } else {
+    el.onclick = null;
+  }
   void el.offsetWidth; // 强制重排，连续触发也能重新播放出现动画
   el.classList.add("is-show");
   clearTimeout(toastTimer);
@@ -1773,17 +2054,36 @@ async function lwGeolocate(signal) {
   );
 }
 
-/** GPS 不可用时的 IP 粗略定位（仅取坐标，省市名交给逆地理编码） */
+/** GPS 不可用时的 IP 粗略定位（仅取坐标，省市名交给逆地理编码）
+ *  v1.4.5：原 http://ip-api.com 为明文 HTTP，在 targetSdk 28+ 的 WebView 中
+ *  会被 cleartext 策略直接拦截（Failed to fetch）。改为全 HTTPS 免费接口，
+ *  按顺序逐个尝试；全部失败仍抛出同一错误，兜底提示文案保持不变。 */
+const LW_IP_PROVIDERS = [
+  {
+    url: "https://ipwho.is/?lang=zh-CN&fields=success,message,latitude,longitude",
+    parse: (j) => ({ ok: j && j.success !== false && typeof j.latitude === "number",
+                     lat: j && j.latitude, lon: j && j.longitude }),
+  },
+  {
+    url: "https://ipapi.co/json/",
+    parse: (j) => ({ ok: j && !j.error && typeof j.latitude === "number",
+                     lat: j && j.latitude, lon: j && j.longitude }),
+  },
+];
+
 async function lwIPLocate(signal) {
-  const j = await lwFetchJSON(
-    "http://ip-api.com/json/?lang=zh-CN&fields=status,message,lat,lon",
-    7000,
-    signal
-  );
-  if (j.status !== "success" || typeof j.lat !== "number") {
-    throw new Error(t("lw.err.ipUnavailable"));
+  for (const p of LW_IP_PROVIDERS) {
+    if (signal && signal.aborted) break;
+    try {
+      const j = await lwFetchJSON(p.url, 6000, signal);
+      const r = p.parse(j);
+      if (r.ok) return { lat: r.lat, lon: r.lon, viaIP: true };
+    } catch (e) {
+      if (e && e.name === "AbortError") throw e;
+      // 单个接口失败（网络/限流/解析）继续尝试下一个
+    }
   }
-  return { lat: j.lat, lon: j.lon, viaIP: true };
+  throw new Error(t("lw.err.ipUnavailable"));
 }
 
 /** 坐标 → 省 / 市名（BigDataCloud 免费接口，浏览器直连，无需 Key） */
@@ -2098,8 +2398,16 @@ function lwEndRun(myId) {
   lwUI.manualGo.disabled = false;
 }
 
+/** 室内模式拦截定位/天气接口，给出统一提示（室内数据完全手动录入） */
+function lwIndoorBlocked() {
+  if (curMode !== "indoor") return false;
+  lwSetStatus(t("mode.indoor.noLoc"));
+  return true;
+}
+
 /** 自动定位 → 逆地理 → 最近城市站 → 实况 */
 async function lwLoadAuto() {
+  if (lwIndoorBlocked()) return;
   if (lwBusy) return;
   const { myId, signal } = lwBeginRun();
   const alive = () => myId === lwRunId;
@@ -2179,12 +2487,14 @@ async function lwEnsureProvinceOptions() {
 }
 
 lwUI.toggleManual.addEventListener("click", () => {
+  if (lwIndoorBlocked()) return;
   lwUI.manual.hidden = false;
   lwEnsureProvinceOptions();
   syncHeights();
 });
 
 lwUI.province.addEventListener("change", async () => {
+  if (lwIndoorBlocked()) return;
   const code = lwUI.province.value;
   if (!code) return;
   lwUI.citySel.disabled = true;
@@ -2202,6 +2512,7 @@ lwUI.province.addEventListener("change", async () => {
 });
 
 lwUI.manualGo.addEventListener("click", async () => {
+  if (lwIndoorBlocked()) return;
   const code = lwUI.citySel.value;
   if (!code || lwUI.citySel.disabled) {
     lwSetStatus(t("lw.selectProvCity"), true);
@@ -2277,6 +2588,7 @@ async function lwAddrDrain() {
 }
 
 function lwAddrQuery() {
+  if (lwIndoorBlocked()) return;
   const text = lwUI.addr.value.trim();
   if (!text) {
     lwSetStatus(t("lw.fillAddrFirst"), true);
@@ -2314,26 +2626,35 @@ function lwAutoLoad() {
 }
 
 // 启动只渲染首屏（仪表盘/计算器）；两张速查表首次进入对应选项卡时才懒构建
-initBlur();
-// i18n：初始化语言+单位，并把 HTML 静态文本刷一遍
-initI18n();
-// 关于页面：动态模糊开关
-$("blurToggle")?.addEventListener("click", () => {
-  const on = toggleBlur();
-  if (typeof showToast === "function") showToast(on ? t("blur.onToast") : t("blur.offToast"));
-});
-// 关于页面：GitHub 仓库跳转
-$("githubLink")?.addEventListener("click", () => window.open(GITHUB_REPO, "_blank"));
-// 关于页面：检查更新
-$("checkUpdateBtn")?.addEventListener("click", checkUpdate);
-// 关于页面：语言切换下拉
-$("langSelect")?.addEventListener("change", (e) => switchLang(e.target.value));
-// 关于页面：温度单位切换下拉
-$("unitSelect")?.addEventListener("change", (e) => switchUnit(e.target.value));
-update();
-// 字体加载完成后高度可能微调，补测一次
-window.addEventListener("load", syncHeights);
-setTimeout(syncHeights, 300);
+// v1.4.5：先等设置镜像恢复（正常 <20ms），再初始化，保证强杀前最后一笔也能恢复
+function bootstrap() {
+  initBlur();
+  // 使用场景：先恢复室外/室内，保证首帧即为正确模式（室外为默认，与旧版一致）
+  initMode();
+  // i18n：初始化语言+单位，并把 HTML 静态文本刷一遍
+  initI18n();
+  // 关于页面：动态模糊开关
+  $("blurToggle")?.addEventListener("click", () => {
+    const on = toggleBlur();
+    if (typeof showToast === "function") showToast(on ? t("blur.onToast") : t("blur.offToast"));
+  });
+  // 关于页面：GitHub 仓库跳转
+  $("githubLink")?.addEventListener("click", () => window.open(GITHUB_REPO, "_blank"));
+  // 关于页面：检查更新（底部按钮与顶部提示条共用 runCheckUpdate）
+  $("checkUpdateBtn")?.addEventListener("click", runCheckUpdate);
+  // 关于页面：室外 / 室内使用场景切换
+  $("modeOutdoor")?.addEventListener("click", () => switchMode("outdoor"));
+  $("modeIndoor")?.addEventListener("click", () => switchMode("indoor"));
+  // 关于页面：语言切换下拉
+  $("langSelect")?.addEventListener("change", (e) => switchLang(e.target.value));
+  // 关于页面：温度单位切换下拉
+  $("unitSelect")?.addEventListener("change", (e) => switchUnit(e.target.value));
+  update();
+  // 字体加载完成后高度可能微调，补测一次
+  window.addEventListener("load", syncHeights);
+  setTimeout(syncHeights, 300);
+}
+restoreSettings().then(bootstrap, bootstrap);
 
 /* ---------- 调试：实时刷新率悬浮窗（页脚连点 5 次开关） ---------- */
 (function fpsMeter() {
