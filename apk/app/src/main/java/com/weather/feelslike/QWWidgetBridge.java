@@ -49,6 +49,17 @@ public class QWWidgetBridge {
     }
 
     @JavascriptInterface
+    public String syncLocation(String city, long locatedAt) {
+        if (city == null) return "invalid";
+        String value = city.trim();
+        if (value.isEmpty() || value.length() > 80) return "invalid";
+        long timestamp = locatedAt > 0L ? locatedAt : System.currentTimeMillis();
+        if (!QWWidgetStore.writeLocation(activity, value, timestamp)) return "error";
+        QWWidgetProvider.updateAll(activity);
+        return "ok";
+    }
+
+    @JavascriptInterface
     public String addWidget() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             openHome();

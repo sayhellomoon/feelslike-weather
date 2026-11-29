@@ -9,6 +9,9 @@ import org.json.JSONObject;
 final class QWWidgetStore {
     private static final String PREFS = "qiwen_widget";
     private static final String WEATHER = "weather";
+    private static final String LOCATION_PREFS = "qiwen_widget_location";
+    private static final String LOCATION_CITY = "city";
+    private static final String LOCATION_AT = "locatedAt";
 
     private QWWidgetStore() {}
 
@@ -30,5 +33,26 @@ final class QWWidgetStore {
                 .edit()
                 .putString(WEATHER, weather.toString())
                 .commit();
+    }
+
+    static boolean writeLocation(Context context, String city, long locatedAt) {
+        return context.getApplicationContext()
+                .getSharedPreferences(LOCATION_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(LOCATION_CITY, city)
+                .putLong(LOCATION_AT, locatedAt)
+                .commit();
+    }
+
+    static String readLocationCity(Context context) {
+        return context.getApplicationContext()
+                .getSharedPreferences(LOCATION_PREFS, Context.MODE_PRIVATE)
+                .getString(LOCATION_CITY, "");
+    }
+
+    static long readLocationAt(Context context) {
+        return context.getApplicationContext()
+                .getSharedPreferences(LOCATION_PREFS, Context.MODE_PRIVATE)
+                .getLong(LOCATION_AT, 0L);
     }
 }

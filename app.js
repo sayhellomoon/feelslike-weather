@@ -14,6 +14,7 @@ const I18N = {
     "tab.dash": "体感温度",
     "tab.calc": "计算器",
     "tab.loc": "当前位置",
+    "tab.forecast": "预报",
     "tab.summer": "夏季速查",
     "tab.winter": "冬季速查",
     "tab.about": "关于",
@@ -87,6 +88,23 @@ const I18N = {
     "loc.btn.query": "查询实况",
     "loc.source": "数据来源：中央气象台 nmc.cn 实时观测（中国气象局）；定位仅在本机浏览器使用，不会上传。",
 
+    "forecast.title": "未来 5 天预报",
+    "forecast.status": "进入后自动获取当前位置预报",
+    "forecast.loading": "正在加载未来 5 天预报…",
+    "forecast.empty": "暂无预报数据",
+    "forecast.ready": "昼夜温度、天气现象与风向风力",
+    "forecast.cached": "数据为缓存",
+    "forecast.cacheFailed": "接口请求失败，展示上次缓存预报",
+    "forecast.failed": "预报加载失败：{err}",
+    "forecast.unavailable": "该站暂无预报数据",
+    "forecast.publish": "中央气象台预报时间：{time}",
+    "forecast.today": "今天",
+    "forecast.tomorrow": "明天",
+    "forecast.day": "白天",
+    "forecast.night": "夜间",
+    "forecast.indoor": "室内模式不获取定位，仅展示上次缓存预报",
+    "forecast.source": "数据来源：中央气象台 nmc.cn（中国气象局），与当前位置实况同步更新。",
+
     "lookup.summer.title": "夏季温湿度速查梯度表",
     "lookup.summer.range": "气温 18～45°C · 湿度 30～100% · QX/T 500-2019",
     "lookup.winter.title": "冬季温湿度速查梯度表",
@@ -98,7 +116,7 @@ const I18N = {
     "lookup.note.outSeason": "按中国气象局 QX/T 500-2019 分段调整版公式与当前风速 {wind} km/h 计算（单位 °C）；当前气温不在该季节范围，可切换到另一张速查表。",
 
     "about.title": "关于本应用",
-    "about.version": "版本 v1.4.6",
+    "about.version": "版本 v1.4.7",
     "about.section.model": "体感计算模型",
     "about.model.desc": "中国气象局 QX/T 500-2019 体感温度（分段调整版）",
     "about.model.formula": "夏季：Ts = T + (RH−70)/15 − (V−2)/2\n冬季：Ts = T − (RH−70)/15 − (V−2)/2",
@@ -229,6 +247,7 @@ const I18N = {
     "tab.dash": "Feels-like",
     "tab.calc": "Calculator",
     "tab.loc": "Location",
+    "tab.forecast": "5-Day",
     "tab.summer": "Summer Quick",
     "tab.winter": "Winter Quick",
     "tab.about": "About",
@@ -302,6 +321,23 @@ const I18N = {
     "loc.btn.query": "Fetch live",
     "loc.source": "Source: NMC nmc.cn live observations (CMA). Location is used only in the browser, never uploaded.",
 
+    "forecast.title": "5-day forecast",
+    "forecast.status": "Location forecast loads automatically on first visit",
+    "forecast.loading": "Loading the 5-day forecast…",
+    "forecast.empty": "No forecast data",
+    "forecast.ready": "Day/night temperatures, conditions and wind",
+    "forecast.cached": "Cached data",
+    "forecast.cacheFailed": "Request failed. Showing the last cached forecast",
+    "forecast.failed": "Forecast failed to load: {err}",
+    "forecast.unavailable": "No forecast data for this station",
+    "forecast.publish": "NMC forecast issued: {time}",
+    "forecast.today": "Today",
+    "forecast.tomorrow": "Tomorrow",
+    "forecast.day": "Day",
+    "forecast.night": "Night",
+    "forecast.indoor": "Indoor mode does not use location; showing cached forecast only",
+    "forecast.source": "Source: NMC nmc.cn (CMA), updated together with live location weather.",
+
     "lookup.summer.title": "Summer temp/humidity gradient table",
     "lookup.summer.range": "Temp 18–45°C · RH 30–100% · QX/T 500-2019",
     "lookup.winter.title": "Winter temp/humidity gradient table",
@@ -313,7 +349,7 @@ const I18N = {
     "lookup.note.outSeason": "Per CMA QX/T 500-2019 piecewise formula at wind {wind} km/h (°C). Current temp is outside this season; switch to the other table.",
 
     "about.title": "About this app",
-    "about.version": "Version v1.4.6",
+    "about.version": "Version v1.4.7",
     "about.section.model": "Apparent temperature model",
     "about.model.desc": "CMA QX/T 500-2019 apparent temperature (piecewise adjusted)",
     "about.model.formula": "Summer: Ts = T + (RH−70)/15 − (V−2)/2\nWinter: Ts = T − (RH−70)/15 − (V−2)/2",
@@ -693,6 +729,7 @@ function applyI18n() {
   applyUnitToInputs();
   // 语言/单位切换后刷新动态结果
   try { update(); } catch (e) {}
+  if (typeof fcRefreshDisplay === "function") fcRefreshDisplay();
 }
 
 /** 温度输入框范围按当前单位调整：°F 时换算 min/max/step，输入值也换算
@@ -961,7 +998,7 @@ const tabBtns = Array.from(document.querySelectorAll(".tab"));
 const tabsBar = tabBtns[0] && tabBtns[0].closest(".tabs");
 const indicator = $("tabIndicator");
 const panelEls = Array.from(track.querySelectorAll(".panel"));
-let panelHeights = [0, 0, 0, 0, 0, 0];
+let panelHeights = panelEls.map(() => 0);
 let activeIdx = 0;
 let rafPending = false;
 // 编程滚动（点击选项卡触发）的目标页：滚动途中不允许中间页回退高亮，防连点闪烁
@@ -977,7 +1014,7 @@ let settleTimer = null;
    - 不硬编码手机型号，通过 userAgent 匹配 mediatek/mt6/mt8 判定天玑 */
 const BLUR_KEY = "qiwen_blur";
 const GITHUB_REPO = "https://github.com/sayhellomoon/feelslike-weather";
-const CURRENT_VERSION = "1.4.5";
+const CURRENT_VERSION = "1.4.7";
 
 function detectMediaTek() {
   // 策略D：通过 userAgent 识别联发科天玑芯片（不硬编码手机型号）
@@ -1266,7 +1303,8 @@ function applyActive(i) {
   }
   // 懒加载：数据/视图仅在首次进入时初始化，再进入直接复用 DOM 与缓存
   if (i === 2) lwAutoLoad();
-  if (i === 3 || i === 4) ensureLookupBuilt(i);
+  if (i === 3) fcAutoLoad();
+  if (i === 4 || i === 5) ensureLookupBuilt(i);
 }
 
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
@@ -1379,7 +1417,7 @@ function scheduleFullMeasure() {
     idleMeasure = 0;
     if (clickAnim || dragState.on) { scheduleFullMeasure(); return; }
     panelEls.forEach((p, i) => {
-      const cfg = LOOKUPS[i - 3];
+      const cfg = LOOKUPS[i - 4];
       if (cfg && cfg.built) return;
       measurePanelHeight(i);
     });
@@ -1625,7 +1663,7 @@ function buildLookupDOM(cfg) {
  *  保证首入切换的点击任务不被 80 格 DOM 写入阻塞；之后进入直接复用 */
 let pendingFillCfg = null;
 function ensureLookupBuilt(i) {
-  const cfg = LOOKUPS[i - 3];
+  const cfg = LOOKUPS[i - 4];
   if (!cfg || cfg.built) return;
   buildLookupDOM(cfg);
 
@@ -2239,8 +2277,8 @@ async function lwResolveAddr(text) {
   return best ? { station: best, ambiguous } : null;
 }
 
-/** 取中央气象台某站实时观测 */
-async function lwGetReal(stationCode, signal) {
+/** 同一次请求取中央气象台某站实时观测与 5 天预报 */
+async function lwGetWeather(stationCode, signal) {
   const j = await lwFetchJSON(
     `${NMC_BASE}/weather?stationid=${encodeURIComponent(stationCode)}`,
     9000,
@@ -2250,7 +2288,7 @@ async function lwGetReal(stationCode, signal) {
   if (!real || !real.weather || typeof real.weather.temperature !== "number") {
     throw new Error(t("lw.noStationData"));
   }
-  return real;
+  return { real, predict: j.data.predict || null };
 }
 
 /** 英文模式下翻译中央气象台天气现象（晴/多云/小雨…）；未命中原样返回中文 */
@@ -2303,7 +2341,340 @@ function lwTrPower(zh) {
   return zh;
 }
 
-/* ---------- Android 桌面小组件桥（v1.4.6） ----------
+/* ---------- 未来 5 天预报与实况天气缓存（v1.4.7） ----------
+ * 预报来自 lwGetWeather 同一次 NMC 响应，不新增数据源；天气缓存使用独立 IndexedDB，
+ * 不改 qiwen_settings 的既有设置镜像与恢复逻辑。 */
+const FORECAST_IDB = "qiwen_weather";
+const FORECAST_STORE = "weather";
+const fcUI = {
+  status: $("forecastStatus"),
+  meta: $("forecastMeta"),
+  city: $("forecastCity"),
+  time: $("forecastTime"),
+  cache: $("forecastCache"),
+  skeleton: $("forecastSkeleton"),
+  list: $("forecastList"),
+  empty: $("forecastEmpty"),
+};
+let fcDBPromise = null;
+let fcCacheRecord = null;
+let fcCurrent = null;
+let fcFromCache = false;
+let fcNetworkLoaded = false;
+let fcAutoTried = false;
+let fcView = "empty";
+let fcLastError = "";
+let fcHeightRaf = 0;
+
+function fcOpenDB() {
+  if (fcDBPromise) return fcDBPromise;
+  fcDBPromise = new Promise((resolve) => {
+    if (!window.indexedDB) return resolve(null);
+    let req;
+    try { req = indexedDB.open(FORECAST_IDB, 1); } catch (e) { return resolve(null); }
+    req.onupgradeneeded = () => {
+      try { req.result.createObjectStore(FORECAST_STORE); } catch (e) {}
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+    req.onblocked = () => resolve(null);
+  });
+  return fcDBPromise;
+}
+
+function fcSaveWeatherCache(record) {
+  return fcOpenDB().then((db) => {
+    if (!db) return false;
+    return new Promise((resolve) => {
+      let tx;
+      try { tx = db.transaction(FORECAST_STORE, "readwrite", { durability: "strict" }); }
+      catch (e) {
+        try { tx = db.transaction(FORECAST_STORE, "readwrite"); } catch (_) { return resolve(false); }
+      }
+      try { tx.objectStore(FORECAST_STORE).put(record, record.station.code); }
+      catch (e) { return resolve(false); }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    });
+  }).catch(() => false);
+}
+
+function fcReadLatestCache() {
+  return fcOpenDB().then((db) => {
+    if (!db) return null;
+    return new Promise((resolve) => {
+      let latest = null;
+      let req;
+      try { req = db.transaction(FORECAST_STORE, "readonly").objectStore(FORECAST_STORE).openCursor(); }
+      catch (e) { return resolve(null); }
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) { resolve(latest); return; }
+        const value = cur.value;
+        if (value && value.real && value.station && (!latest || value.savedAt > latest.savedAt)) {
+          latest = value;
+        }
+        cur.continue();
+      };
+      req.onerror = () => resolve(latest);
+    });
+  }).catch(() => null);
+}
+
+function fcLocalDate(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+function fcNumber(v) {
+  if (v === "9999" || v === 9999 || v === "" || v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && Math.abs(n) < 200 ? n : null;
+}
+
+function fcText(v) {
+  if (v === "9999" || v === 9999 || v == null) return "";
+  return String(v).trim();
+}
+
+function fcPeriod(raw) {
+  const p = raw || {};
+  const weather = p.weather || {};
+  const wind = p.wind || {};
+  return {
+    temperatureC: fcNumber(weather.temperature),
+    info: fcText(weather.info),
+    img: fcText(weather.img),
+    direct: fcText(wind.direct),
+    power: fcText(wind.power),
+  };
+}
+
+function fcNormalizeForecast(predict, station) {
+  const detail = predict && Array.isArray(predict.detail) ? predict.detail : [];
+  if (!detail.length) return null;
+  const today = fcLocalDate(new Date());
+  let rows = detail.filter((d) => d && d.date >= today);
+  if (!rows.length) rows = detail;
+  const days = rows.slice(0, 5).map((d) => ({
+    date: String(d.date || ""),
+    day: fcPeriod(d.day),
+    night: fcPeriod(d.night),
+  }));
+  if (!days.length) return null;
+  return {
+    station: station || predict.station,
+    publishTime: String(predict.publish_time || ""),
+    days,
+  };
+}
+
+function fcScheduleHeight() {
+  if (fcHeightRaf) return;
+  fcHeightRaf = requestAnimationFrame(() => {
+    fcHeightRaf = 0;
+    measurePanelHeight(3);
+    if (activeIdx === 3 && !clickAnim && !dragState.on) {
+      track.style.height = panelHeights[3] + "px";
+    }
+  });
+}
+
+function fcShowLoading() {
+  fcView = "loading";
+  fcLastError = "";
+  fcUI.status.textContent = t("forecast.loading");
+  fcUI.status.classList.remove("is-error");
+  fcUI.meta.hidden = true;
+  fcUI.cache.hidden = true;
+  fcUI.skeleton.hidden = false;
+  fcUI.empty.hidden = true;
+  fcUI.list.innerHTML = "";
+  fcScheduleHeight();
+}
+
+function fcShowEmpty(message) {
+  fcView = "empty";
+  fcUI.status.textContent = message || t("forecast.status");
+  fcUI.status.classList.remove("is-error");
+  fcUI.meta.hidden = true;
+  fcUI.cache.hidden = true;
+  fcUI.skeleton.hidden = true;
+  fcUI.empty.hidden = false;
+  fcUI.empty.textContent = t("forecast.empty");
+  fcUI.list.innerHTML = "";
+  fcScheduleHeight();
+}
+
+function fcShowError(err) {
+  fcView = "error";
+  fcLastError = err || t("forecast.unavailable");
+  fcUI.status.textContent = t("forecast.failed", { err: fcLastError });
+  fcUI.status.classList.add("is-error");
+  fcUI.meta.hidden = true;
+  fcUI.cache.hidden = true;
+  fcUI.skeleton.hidden = true;
+  fcUI.empty.hidden = false;
+  fcUI.empty.textContent = t("forecast.empty");
+  fcUI.list.innerHTML = "";
+  fcScheduleHeight();
+}
+
+function fcIcon(img, night) {
+  const n = parseInt(img, 10);
+  const clear = '<circle cx="16" cy="16" r="6" fill="#F2B84B"/>' +
+    '<path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M10 22l-3 3" stroke="#F2B84B" stroke-width="2" stroke-linecap="round"/>';
+  const moon = '<path d="M23 20A10 10 0 0 1 12 5a10 10 0 1 0 11 15Z" fill="#8094B8"/>';
+  const cloud = '<path d="M8 25a6 6 0 0 1-1-12 8 8 0 0 1 15-2 7 7 0 0 1 3 14Z" fill="#9FB3C8"/>';
+  const rain = '<path d="M10 27l-2 4M17 27l-2 4M24 27l-2 4" stroke="#4A91E2" stroke-width="2" stroke-linecap="round"/>';
+  const snow = '<path d="M10 27v5M7 29l6 2M7 31l6-4M22 27v5M19 29l6 2M19 31l6-4" stroke="#80B9D2" stroke-width="1.5" stroke-linecap="round"/>';
+  let body;
+  if (n === 0) body = night ? moon : clear;
+  else if (n === 1) body = (night ? moon : clear) + cloud;
+  else if (n >= 3 && n <= 12) body = cloud + rain;
+  else if (n >= 13 && n <= 17) body = cloud + snow;
+  else body = cloud;
+  return '<svg viewBox="0 0 32 36" aria-hidden="true" focusable="false">' + body + '</svg>';
+}
+
+function fcBuildPeriod(label, period, night) {
+  const el = document.createElement("div");
+  el.className = "forecast__period";
+  const head = document.createElement("div");
+  head.className = "forecast__period-head";
+  const icon = document.createElement("span");
+  icon.className = "forecast__icon";
+  icon.innerHTML = fcIcon(period.img, night);
+  const text = document.createElement("div");
+  const lab = document.createElement("span");
+  lab.className = "forecast__period-label";
+  lab.textContent = label;
+  const temp = document.createElement("b");
+  temp.className = "forecast__temp";
+  temp.textContent = period.temperatureC === null ? "--" : toDisplayTemp(period.temperatureC, 0) + unitSymbol();
+  text.append(lab, temp);
+  head.append(icon, text);
+  const wx = document.createElement("div");
+  wx.className = "forecast__wx";
+  wx.textContent = lwTrWx(period.info) || "--";
+  const wind = document.createElement("div");
+  wind.className = "forecast__wind";
+  wind.textContent = [lwTrDir(period.direct), lwTrPower(period.power)].filter(Boolean).join(" · ") || "--";
+  el.append(head, wx, wind);
+  return el;
+}
+
+function fcBuildDay(day) {
+  const article = document.createElement("article");
+  article.className = "forecast__day";
+  article.setAttribute("role", "listitem");
+  const dateEl = document.createElement("div");
+  dateEl.className = "forecast__date";
+  const dateText = document.createElement("b");
+  const tag = document.createElement("span");
+  const parts = String(day.date || "").split("-").map(Number);
+  const date = parts.length === 3 ? new Date(parts[0], parts[1] - 1, parts[2]) : null;
+  dateText.textContent = date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString(curLang, { month: "numeric", day: "numeric" })
+    : day.date || "--";
+  const today = fcLocalDate(new Date());
+  const tomorrow = fcLocalDate(new Date(Date.now() + 86400000));
+  tag.textContent = day.date === today ? t("forecast.today")
+    : day.date === tomorrow ? t("forecast.tomorrow")
+    : date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(curLang, { weekday: "short" }) : "";
+  dateEl.append(dateText, tag);
+  article.append(
+    dateEl,
+    fcBuildPeriod(t("forecast.day"), day.day, false),
+    fcBuildPeriod(t("forecast.night"), day.night, true)
+  );
+  return article;
+}
+
+function fcRenderForecast(forecast, fromCache) {
+  if (!forecast || !Array.isArray(forecast.days) || !forecast.days.length) {
+    fcShowError(t("forecast.unavailable"));
+    return;
+  }
+  fcView = "data";
+  fcCurrent = forecast;
+  fcFromCache = !!fromCache;
+  fcUI.status.textContent = t("forecast.ready");
+  fcUI.status.classList.remove("is-error");
+  const station = forecast.station || {};
+  fcUI.city.textContent = [station.province, station.city].filter(Boolean).join(" · ") || "--";
+  fcUI.time.textContent = t("forecast.publish", { time: forecast.publishTime || "--" });
+  fcUI.meta.hidden = false;
+  fcUI.cache.hidden = !fcFromCache;
+  fcUI.cache.textContent = t("forecast.cached");
+  fcUI.skeleton.hidden = true;
+  fcUI.empty.hidden = true;
+  fcUI.list.innerHTML = "";
+  forecast.days.forEach((day) => fcUI.list.appendChild(fcBuildDay(day)));
+  fcScheduleHeight();
+}
+
+async function fcRestoreLatestCache() {
+  const record = await fcReadLatestCache();
+  if (!record) { if (fcView === "empty") fcShowEmpty(); return null; }
+  fcCacheRecord = record;
+  if (!fcNetworkLoaded && fcView !== "loading" && record.forecast) {
+    fcRenderForecast(record.forecast, true);
+  }
+  return record;
+}
+
+async function fcHandleLoadError(err) {
+  const record = fcCacheRecord || await fcReadLatestCache();
+  if (record && record.forecast) {
+    fcCacheRecord = record;
+    fcRenderForecast(record.forecast, true);
+    fcUI.status.textContent = t("forecast.cacheFailed");
+  } else {
+    fcShowError(lwHumanError(err));
+  }
+}
+
+function fcHandleWeather(real, predict) {
+  const forecast = fcNormalizeForecast(predict, real.station);
+  fcNetworkLoaded = !!forecast;
+  fcCacheRecord = {
+    station: real.station,
+    real,
+    forecast,
+    savedAt: Date.now(),
+  };
+  fcSaveWeatherCache(fcCacheRecord);
+  if (forecast) fcRenderForecast(forecast, false);
+  else fcShowError(t("forecast.unavailable"));
+}
+
+function fcRefreshDisplay() {
+  if (fcView === "data" && fcCurrent) fcRenderForecast(fcCurrent, fcFromCache);
+  else if (fcView === "loading") fcShowLoading();
+  else if (fcView === "error") fcShowError(fcLastError);
+  else fcShowEmpty(curMode === "indoor" ? t("forecast.indoor") : "");
+}
+
+function fcAutoLoad() {
+  if (fcAutoTried) return;
+  fcAutoTried = true;
+  if (fcView === "data" && !fcFromCache) return;
+  if (curMode === "indoor") {
+    if (fcCurrent) {
+      fcRenderForecast(fcCurrent, true);
+      fcUI.status.textContent = t("forecast.indoor");
+    } else fcShowEmpty(t("forecast.indoor"));
+    return;
+  }
+  if (!lwBusy) {
+    lwAutoTried = true;
+    lwLoadAuto();
+  } else fcShowLoading();
+}
+
+/* ---------- Android 桌面小组件桥（v1.4.7） ----------
  * 只复用 lwApplyObs 已成功取得的实况，不改变定位、取数与设置持久化流程。
  * JS 保留一份最后实况，APP 冷启动/前台恢复时回传；原生 Worker 独立按站点刷新。 */
 const WIDGET_CACHE_KEY = "qiwen_widget_weather";
@@ -2314,6 +2685,17 @@ function qwSendWidget(payload) {
     const bridge = window.QiWenWidgetNative;
     if (bridge && typeof bridge.syncWeather === "function") {
       bridge.syncWeather(JSON.stringify(payload));
+    }
+  } catch (e) {}
+}
+
+function qwPushLocation(city) {
+  const name = String(city || "").trim();
+  if (!name) return;
+  try {
+    const bridge = window.QiWenWidgetNative;
+    if (bridge && typeof bridge.syncLocation === "function") {
+      bridge.syncLocation(name, Date.now());
     }
   } catch (e) {}
 }
@@ -2351,7 +2733,7 @@ function qwSyncCached() {
 window.QiWenWidget = { syncCached: qwSyncCached };
 
 /** 把实况渲染到面板并同步填入计算器 */
-function lwApplyObs(real, locLabel, fallbackNote) {
+function lwApplyObs(real, locLabel, fallbackNote, predict) {
   const tC = real.weather.temperature;
   const rh = real.weather.humidity;
   const windMs = real.wind.speed;
@@ -2391,6 +2773,7 @@ function lwApplyObs(real, locLabel, fallbackNote) {
   lwUI.card.hidden = false;
 
   lwAddRow(real, windKmh);
+  fcHandleWeather(real, predict);
   qwPushObs(real, feels, wxInfo);
 
   lwSetStatus(
@@ -2446,6 +2829,7 @@ function lwBeginRun() {
   }
   lwAbort = new AbortController();
   lwBusy = true;
+  fcShowLoading();
   lwUI.locateBtn.disabled = true;
   // 手动查询按钮保持可用，以便用户随时中止自动定位改为手选城市
   return { myId, signal: lwAbort.signal };
@@ -2492,6 +2876,7 @@ async function lwLoadAuto() {
 
     lwSetStatus(t("lw.geoParsing"));
     const geo = await lwReverseGeo(loc.lat, loc.lon, signal);
+    if (alive()) qwPushLocation(geo.city || (geo.names && geo.names[0]));
     const provinces = await lwGetProvinces();
     const prov = lwMatchProvince(provinces, geo.prov);
     if (!prov) throw new Error("NOMATCH_PROV");
@@ -2518,12 +2903,15 @@ async function lwLoadAuto() {
     }
     if (!alive()) return;
 
+    qwPushLocation(station.city);
     lwSetStatus(t("lw.matching", { prov: prov.name, city: station.city }));
-    const real = await lwGetReal(station.code, signal);
+    const { real, predict } = await lwGetWeather(station.code, signal);
     if (!alive()) return;
-    lwApplyObs(real, locLabel, fallbackNote);
+    lwApplyObs(real, locLabel, fallbackNote, predict);
   } catch (err) {
-    if (!alive() || (err && err.name === "AbortError")) return;
+    if (!alive()) return;
+    if (err && err.name === "AbortError") { fcHandleLoadError(err); return; }
+    fcHandleLoadError(err);
     lwSetStatus(t("lw.autoFailed", { err: lwHumanError(err) }), true);
     lwUI.manual.hidden = false;
     lwEnsureProvinceOptions();
@@ -2583,12 +2971,15 @@ lwUI.manualGo.addEventListener("click", async () => {
   const { myId, signal } = lwBeginRun();
   lwUI.manualGo.disabled = true;
   try {
+    qwPushLocation(cityName);
     lwSetStatus(t("lw.querying", { city: cityName }));
-    const real = await lwGetReal(code, signal);
+    const { real, predict } = await lwGetWeather(code, signal);
     if (myId !== lwRunId) return;
-    lwApplyObs(real, t("lw.label.manual"), "");
+    lwApplyObs(real, t("lw.label.manual"), "", predict);
   } catch (err) {
-    if (myId !== lwRunId || (err && err.name === "AbortError")) return;
+    if (myId !== lwRunId) return;
+    if (err && err.name === "AbortError") { fcHandleLoadError(err); return; }
+    fcHandleLoadError(err);
     lwSetStatus(t("lw.queryFailed", { err: lwHumanError(err) }), true);
   } finally {
     lwEndRun(myId);
@@ -2617,14 +3008,16 @@ async function lwAddrRunOne(text, signal) {
     throw new Error(t("lw.noMatch", { text }));
   }
   const { station, ambiguous } = match;
+  qwPushLocation(station.city);
   lwSetStatus(t("lw.matching", { prov: station.province, city: station.city }));
-  const real = await lwGetReal(station.code, signal);
+  const { real, predict } = await lwGetWeather(station.code, signal);
   lwApplyObs(
     real,
     t("lw.label.addrQuery", { text }),
     ambiguous
       ? t("lw.ambiguous", { text, city: station.city })
-      : ""
+      : "",
+    predict
   );
 }
 
@@ -2639,6 +3032,7 @@ async function lwAddrDrain() {
         await lwAddrRunOne(text, ctrl.signal);
       } catch (err) {
         if (ctrl.signal.aborted) break; // 仅整队被取消才停止
+        fcHandleLoadError(err);
         lwSetStatus(err.message || t("lw.queryAddrFailed", { text }), true);
       }
     }
@@ -2727,6 +3121,8 @@ function bootstrap() {
   update();
   // 冷启动时把最后实况同步到原生缓存；无缓存时不产生任何请求
   qwSyncCached();
+  // 预报独立读取 IndexedDB，断网冷启动也能展示上次实况请求保存的预报
+  fcRestoreLatestCache();
   // 字体加载完成后高度可能微调，补测一次
   window.addEventListener("load", syncHeights);
   setTimeout(syncHeights, 300);

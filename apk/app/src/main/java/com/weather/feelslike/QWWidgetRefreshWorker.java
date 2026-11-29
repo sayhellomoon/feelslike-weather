@@ -103,7 +103,7 @@ public class QWWidgetRefreshWorker extends Worker {
             connection.setConnectTimeout(9000);
             connection.setReadTimeout(9000);
             connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "QiWen-Widget/1.4.6 Android");
+            connection.setRequestProperty("User-Agent", "QiWen-Widget/1.4.7 Android");
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
                 throw new IllegalStateException("NMC HTTP " + connection.getResponseCode());
             }

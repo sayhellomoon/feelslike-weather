@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 
@@ -57,21 +58,33 @@ public class QWWidgetProvider extends AppWidgetProvider {
     private static void render(Context context, AppWidgetManager manager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.qw_widget);
         JSONObject weather = QWWidgetStore.read(context);
+        String locationCity = QWWidgetStore.readLocationCity(context);
+        long locationAt = QWWidgetStore.readLocationAt(context);
+        String lang = weather != null ? weather.optString("lang", "zh-CN")
+                : ("zh".equals(Locale.getDefault().getLanguage()) ? "zh-CN" : "en-US");
         if (weather == null) {
-            views.setTextViewText(R.id.qw_city, "Qi温");
+            views.setTextViewText(R.id.qw_city, locationCity.isEmpty() ? "Qi温" : locationCity);
             views.setTextViewText(R.id.qw_summary, context.getString(R.string.qw_widget_waiting));
             views.setTextViewText(R.id.qw_temperature, "--");
             views.setTextViewText(R.id.qw_feels, "");
         } else {
             String unit = weather.optString("unit", "C");
-            String lang = weather.optString("lang", "zh-CN");
-            views.setTextViewText(R.id.qw_city, weather.optString("city", "Qi温"));
+            views.setTextViewText(R.id.qw_city,
+                    locationCity.isEmpty() ? weather.optString("city", "Qi温") : locationCity);
             views.setTextViewText(R.id.qw_summary, weather.optString("summary", ""));
             views.setTextViewText(R.id.qw_temperature,
                     formatTemp(weather.optDouble("temperatureC", Double.NaN), unit));
             String label = "en-US".equals(lang) ? "Feels " : "体感 ";
             views.setTextViewText(R.id.qw_feels,
                     label + formatTemp(weather.optDouble("feelsLikeC", Double.NaN), unit));
+        }
+        if (locationAt > 0L) {
+            long elapsed = Math.max(0L, System.currentTimeMillis() - locationAt);
+            views.setTextViewText(R.id.qw_location_time, formatLocationTime(elapsed, lang));
+            views.setTextColor(R.id.qw_location_time, Color.parseColor(
+                    elapsed >= 12L * 60L * 60L * 1000L ? "#ADB5B3" : "#55706C"));
+        } else {
+            views.setTextViewText(R.id.qw_location_time, "");
         }
 
         Intent openApp = new Intent(context, MainActivity.class)
@@ -81,6 +94,13 @@ public class QWWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.qw_widget_root, pendingIntent);
         manager.updateAppWidget(appWidgetId, views);
+    }
+
+    private static String formatLocationTime(long elapsedMs, String lang) {
+        long minutes = elapsedMs / 60000L;
+        return "en-US".equals(lang)
+                ? String.format(Locale.US, "Last located: %d min ago", minutes)
+                : String.format(Locale.CHINA, "上次定位：%d分钟前", minutes);
     }
 
     private static String formatTemp(double celsius, String unit) {
