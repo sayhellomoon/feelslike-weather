@@ -30,7 +30,9 @@ body {
 body.no-blur .card,
 body.no-blur .tabs__indicator,
 body.no-blur .lw-btn,
-body.no-blur #toast {
+body.no-blur #toast,
+body.no-blur .modal,
+body.no-blur .modal__card {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -175,7 +177,7 @@ html[lang="en-US"] .tab {
   top: 5px;
   bottom: 5px;
   left: 5px;
-  width: calc((100% - 10px) / 7);
+  width: calc((100% - 10px) / 6);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.28));
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 12px;
@@ -1284,3 +1286,93 @@ input[type="range"]::-moz-range-thumb {
 .forecast__skeleton[hidden] {
   display: none;
 }
+
+/* ---------- 体感速查弹窗（沿用现有玻璃风格，不新增独立视觉语言） ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.modal[hidden] { display: none; }
+
+.modal__card {
+  width: 100%;
+  max-width: 440px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 20px 18px 16px;
+}
+
+.modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.modal__title {
+  font-size: 17px;
+  font-weight: 700;
+}
+.modal__close {
+  border: 0;
+  background: rgba(31, 45, 61, 0.08);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-light);
+  cursor: pointer;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.modal__tabs {
+  display: flex;
+  gap: 6px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.22));
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.modal__tab {
+  flex: 1;
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text-light);
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.modal__tab.is-active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.4));
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(31, 45, 61, 0.12);
+}
+
+.modal__body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.modal__panel[hidden] { display: none; }

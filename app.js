@@ -15,8 +15,7 @@ const I18N = {
     "tab.calc": "计算器",
     "tab.loc": "当前位置",
     "tab.forecast": "预报",
-    "tab.summer": "夏季速查",
-    "tab.winter": "冬季速查",
+    "tab.quick": "体感速查",
     "tab.about": "关于",
 
     "dash.label": "当前体感温度",
@@ -110,6 +109,9 @@ const I18N = {
     "lookup.winter.title": "冬季温湿度速查梯度表",
     "lookup.winter.range": "气温 −30～15°C · 湿度 10～80%（适配冬季干燥、零下环境）· QX/T 500-2019",
     "lookup.winter.hint": "提示：冬季越潮湿体感越冷（湿冷效应），风越大进一步拉低体感——可在计算器中调整风速对照风寒指数。",
+    "lookup.modal.summer": "夏季",
+    "lookup.modal.winter": "冬季",
+    "lookup.modal.close": "关闭",
     "lookup.head.tempRh": "气温＼湿度",
     "lookup.cell.title": "气温 {t}°C，湿度 {rh}%，风速 {wind} km/h → 体感 {ts}°C（中国气象局 QX/T 500-2019）",
     "lookup.note.inSeason": "按中国气象局 QX/T 500-2019 分段调整版公式与当前风速 {wind} km/h 计算（单位 °C）；加粗描边框对应当前气温/湿度所在梯度。",
@@ -248,8 +250,7 @@ const I18N = {
     "tab.calc": "Calculator",
     "tab.loc": "Location",
     "tab.forecast": "5-Day",
-    "tab.summer": "Summer Quick",
-    "tab.winter": "Winter Quick",
+    "tab.quick": "Thermal Check",
     "tab.about": "About",
 
     "dash.label": "Feels-like temperature",
@@ -343,6 +344,9 @@ const I18N = {
     "lookup.winter.title": "Winter temp/humidity gradient table",
     "lookup.winter.range": "Temp −30–15°C · RH 10–80% (dry, sub-zero) · QX/T 500-2019",
     "lookup.winter.hint": "Tip: in winter, higher humidity feels colder (damp-cold effect); wind further lowers perceived temp. Compare wind chill in the Calculator.",
+    "lookup.modal.summer": "Summer",
+    "lookup.modal.winter": "Winter",
+    "lookup.modal.close": "Close",
     "lookup.head.tempRh": "Temp\\RH",
     "lookup.cell.title": "Temp {t}°C, RH {rh}%, wind {wind} km/h → feels {ts}°C (CMA QX/T 500-2019)",
     "lookup.note.inSeason": "Per CMA QX/T 500-2019 piecewise formula at wind {wind} km/h (°C). Bold border = current temp/humidity cell.",
@@ -791,6 +795,10 @@ function switchLang(newLang) {
     }
   }
   applyI18n();
+  // 弹窗打开时切语言：重建当前季节速查表（表头/图例/注释随语言刷新）
+  if (typeof isQuickModalOpen === "function" && isQuickModalOpen()) {
+    ensureLookupBuilt(quickModalSeason);
+  }
   // 重新测量面板高度（表头文字宽度可能变化）
   setTimeout(() => {
     if (!clickAnim && !dragState.on) {
@@ -994,7 +1002,7 @@ pairs.forEach(([numId, rangeId]) => {
 
 /* ---------- 选项卡与滑动面板 ---------- */
 const track = $("panels");
-const tabBtns = Array.from(document.querySelectorAll(".tab"));
+const tabBtns = Array.from(document.querySelectorAll(".tab:not(.tabs__entry)"));
 const tabsBar = tabBtns[0] && tabBtns[0].closest(".tabs");
 const indicator = $("tabIndicator");
 const panelEls = Array.from(track.querySelectorAll(".panel"));
@@ -1304,7 +1312,6 @@ function applyActive(i) {
   // 懒加载：数据/视图仅在首次进入时初始化，再进入直接复用 DOM 与缓存
   if (i === 2) lwAutoLoad();
   if (i === 3) fcAutoLoad();
-  if (i === 4 || i === 5) ensureLookupBuilt(i);
 }
 
 const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
@@ -1417,8 +1424,6 @@ function scheduleFullMeasure() {
     idleMeasure = 0;
     if (clickAnim || dragState.on) { scheduleFullMeasure(); return; }
     panelEls.forEach((p, i) => {
-      const cfg = LOOKUPS[i - 4];
-      if (cfg && cfg.built) return;
       measurePanelHeight(i);
     });
   });
@@ -1445,7 +1450,9 @@ function syncHeights() {
 
 // 选项卡回调只绑定一次（稳定引用，无内联函数、无重复监听）
 tabBtns.forEach((b) => {
-  b.addEventListener("click", () => goTo(Number(b.dataset.tab)));
+  const idx = Number(b.dataset.tab);
+  if (!Number.isInteger(idx)) return;
+  b.addEventListener("click", () => goTo(idx));
 });
 
 /* 体感温度仪表盘快捷跳转 */
@@ -1662,23 +1669,16 @@ function buildLookupDOM(cfg) {
 /** 首次进入速查选项卡时懒构建：骨架同步（决定布局高度），数值全部跨帧填充，
  *  保证首入切换的点击任务不被 80 格 DOM 写入阻塞；之后进入直接复用 */
 let pendingFillCfg = null;
-function ensureLookupBuilt(i) {
-  const cfg = LOOKUPS[i - 4];
+/** 速查表懒构建：seasonIdx 为 LOOKUPS 下标（0=夏季，1=冬季）。
+ *  表已移入弹窗，不再占用滑动面板，故无需测量面板高度；
+ *  数值分帧填充直接排 rAF（弹窗打开无切换动画，无需等 onSettled）。 */
+function ensureLookupBuilt(seasonIdx) {
+  const cfg = LOOKUPS[seasonIdx];
   if (!cfg || cfg.built) return;
   buildLookupDOM(cfg);
-
-  // 测量延迟到 rAF：避免 innerHTML 写 + offsetHeight 读在同一同步任务
-  // 内产生 50ms+ 长任务。rAF 回调属于渲染管线步骤，不会被 PerformanceObserver
-  // 计为 longtask。animateClick 每帧动态读 panelHeights，第二帧即拿到正确值
-  requestAnimationFrame(() => {
-    measurePanelHeight(i);
-  });
-
-  // 数值填充交给 animateClick 在动画的第 2 帧之后分块进行（见 fillPendingLookup）
   const inp = readInputs();
   if (inp) cfg.windKey = inp.windKmh.toFixed(1);
-  pendingFillCfg = cfg;
-  scheduleFullMeasure();
+  fillPendingLookup(cfg);
 }
 
 /** 懒构建表的数值分帧填充：每帧 5 行，避开切换首帧；面板落位时内容就绪 */
@@ -1765,6 +1765,47 @@ function renderLookups(tC, rh, windKmh) {
     renderLookupValues(cfg, windKmh);
     renderLookupHighlight(cfg, tC, rh, windKmh);
   }
+}
+
+/* ---------- 体感速查弹窗：夏季 / 冬季 Tab 切换 ----------
+ * 入口按钮合并后，两张速查表移入同一弹窗，通过内部 Tab 切换；
+ * 阈值/文字/配色/计算逻辑全部沿用 LOOKUPS 原配置，仅改变承载容器。 */
+let quickModalSeason = 0; // 0=夏季, 1=冬季
+
+function isQuickModalOpen() {
+  const m = $("quickModal");
+  return !!m && !m.hidden;
+}
+
+function renderQuickModalSeason() {
+  const tabs = [$("quickTabSummer"), $("quickTabWinter")];
+  const panels = [$("quickPanelSummer"), $("quickPanelWinter")];
+  tabs.forEach((b, i) => b && b.classList.toggle("is-active", i === quickModalSeason));
+  panels.forEach((p, i) => { if (p) p.hidden = i !== quickModalSeason; });
+}
+
+function openQuickModal() {
+  const m = $("quickModal");
+  if (!m) return;
+  quickModalSeason = 0; // 每次打开默认回到夏季（Tab 顺序首位，状态不跨次泄漏）
+  m.hidden = false;
+  m.setAttribute("aria-hidden", "false");
+  renderQuickModalSeason();
+  ensureLookupBuilt(quickModalSeason);
+}
+
+function closeQuickModal() {
+  const m = $("quickModal");
+  if (!m) return;
+  m.hidden = true;
+  m.setAttribute("aria-hidden", "true");
+}
+
+function setQuickSeason(s) {
+  if (s !== 0 && s !== 1) return;
+  quickModalSeason = s;
+  renderQuickModalSeason();
+  ensureLookupBuilt(s);
 }
 
 /* ---------- 体感温度仪表盘（与计算器/定位实时联动） ---------- */
@@ -3118,6 +3159,16 @@ function bootstrap() {
   $("langSelect")?.addEventListener("change", (e) => switchLang(e.target.value));
   // 关于页面：温度单位切换下拉
   $("unitSelect")?.addEventListener("change", (e) => switchUnit(e.target.value));
+  // 体感速查弹窗：入口 / 关闭 / 冬夏 Tab 切换
+  $("tabQuick")?.addEventListener("click", openQuickModal);
+  $("quickModalClose")?.addEventListener("click", closeQuickModal);
+  const _qm = $("quickModal");
+  if (_qm) _qm.addEventListener("click", (e) => { if (e.target === _qm) closeQuickModal(); });
+  $("quickTabSummer")?.addEventListener("click", () => setQuickSeason(0));
+  $("quickTabWinter")?.addEventListener("click", () => setQuickSeason(1));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isQuickModalOpen()) closeQuickModal();
+  });
   update();
   // 冷启动时把最后实况同步到原生缓存；无缓存时不产生任何请求
   qwSyncCached();
