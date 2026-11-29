@@ -1401,8 +1401,8 @@ input[type="range"]::-moz-range-thumb {
         <button type="button" class="tab" role="tab" aria-selected="false" data-tab="1" data-i18n="tab.calc">计算器</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-tab="2" data-i18n="tab.loc">当前位置</button>
         <button type="button" class="tab" role="tab" aria-selected="false" data-tab="3" data-i18n="tab.forecast">预报</button>
-        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="4" data-i18n="tab.about">关于</button>
         <button type="button" class="tab tabs__entry" id="tabQuick" data-i18n="tab.quick">体感速查</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="4" data-i18n="tab.about">关于</button>
       </div>
 
       <div class="panels" id="panels">
@@ -2975,7 +2975,7 @@ function onSettled(fromAnim) {
       fillPendingLookup(cfg);
     }
   });
-  indicator.style.transform = `translateX(${activeIdx * 100}%)`;
+  indicator.style.transform = `translateX(${indicatorSegment(activeIdx) * 100}%)`;
 }
 
 /** 滚动持续期间每帧续期；最后一帧后 120ms 无新帧即判定静止（snap 保证静止点在页边界） */
@@ -3006,6 +3006,14 @@ function currentIdx() {
   return Math.round(track.scrollLeft / track.clientWidth);
 }
 
+/** 指示器分段映射：顶部“体感速查”入口（无 data-tab）现位于“预报”与“关于”之间，
+ *  可导航面板仍是 0–4，但“关于”（面板 4）实际落在第 6 个分段（索引 5）。
+ *  仅指示器定位走本映射，返回分段单位（可为小数，供动画/滚动插值）。 */
+function indicatorSegment(p) {
+  // 面板 0–3 → 分段 0–3；面板 4（关于）→ 分段 5；3→4 区间连续放大（跨过入口所在分段）
+  return p <= 3 ? p : p * 2 - 3;
+}
+
 function applyActive(i) {
   // 缩小状态作用域：只更新前后两个选项卡按钮，不整排 toggle（避免无关样式失效）
   const prev = activeIdx;
@@ -3020,7 +3028,7 @@ function applyActive(i) {
   //（初始化/resize/点击当前页无滚动事件）时直接对位，避免运动中瞬切
   const w = track.clientWidth || 1;
   if (Math.abs(track.scrollLeft - i * w) <= 2) {
-    indicator.style.transform = `translateX(${i * 100}%)`;
+    indicator.style.transform = `translateX(${indicatorSegment(i) * 100}%)`;
   }
   // 懒加载：数据/视图仅在首次进入时初始化，再进入直接复用 DOM 与缓存
   if (i === 2) lwAutoLoad();
@@ -3062,7 +3070,7 @@ function animateClick(to, rec) {
     const e = easeOutCubic(t);
     const x = fromX + (targetX - fromX) * e;
     track.scrollLeft = x;
-    indicator.style.transform = `translateX(${(x / w) * 100}%)`;
+    indicator.style.transform = `translateX(${indicatorSegment(x / w) * 100}%)`;
     // hTo 每帧动态读：懒构建表的首帧 measurePanelHeight 尚在 rAF 中，第二帧拿到正确值
     const hTo = panelHeights[to] || hFrom;
     frameNo++;
@@ -3078,7 +3086,7 @@ function animateClick(to, rec) {
       requestAnimationFrame(frame);
     } else {
       track.scrollLeft = targetX;
-      indicator.style.transform = `translateX(${to * 100}%)`;
+      indicator.style.transform = `translateX(${indicatorSegment(to) * 100}%)`;
       const hFinal = panelHeights[to] || hFrom;
       if (hFinal) track.style.height = hFinal + "px";
       if (rec) rec.tSettled = performance.now(); // 视觉落位时刻（清理前）
@@ -3254,7 +3262,7 @@ track.addEventListener("scroll", () => {
     const progress = Math.min(panelEls.length - 1, Math.max(0, track.scrollLeft / w));
     const idx = Math.round(progress);
     // 指示器跟随滚动进度：纯 transform 写入，合成线程处理，与面板严格同步
-    indicator.style.transform = `translateX(${progress * 100}%)`;
+    indicator.style.transform = `translateX(${indicatorSegment(progress) * 100}%)`;
     // 吸附到位（误差 ≤2px）后解除编程滚动锁定
     if (programmaticTarget !== null && Math.abs(track.scrollLeft - programmaticTarget * w) <= 2) {
       programmaticTarget = null;
@@ -3286,7 +3294,7 @@ window.addEventListener("resize", () => {
     measureHeights();
     track.scrollLeft = activeIdx * track.clientWidth;
     track.style.height = panelHeights[activeIdx] + "px";
-    indicator.style.transform = `translateX(${activeIdx * 100}%)`;
+    indicator.style.transform = `translateX(${indicatorSegment(activeIdx) * 100}%)`;
   }, 120);
 });
 
